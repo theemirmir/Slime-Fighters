@@ -1,0 +1,1999 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Slime Survivors</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Lilita+One&display=swap');
+:root{--gold:#f1c40f;--night:#0b1a14;--panel:rgba(12,28,20,.9);--stroke:rgba(125,255,154,.35)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--night);font-family:Fredoka,system-ui,sans-serif;color:#e8ffe8;user-select:none}
+#game{display:block;width:100vw;height:100vh;cursor:crosshair}
+.overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:10;pointer-events:none;opacity:0;transition:opacity .3s}
+.overlay.active{opacity:1;pointer-events:auto}
+.panel{width:min(1000px,94vw);max-height:min(900px,92vh);overflow:auto;background:radial-gradient(ellipse at 20% 0%,rgba(61,139,95,.35),transparent 50%),linear-gradient(160deg,rgba(18,42,30,.96),rgba(8,18,14,.98));border:2px solid var(--stroke);border-radius:28px;box-shadow:0 30px 80px rgba(0,0,0,.55);padding:22px 26px 26px;backdrop-filter:blur(10px)}
+.brand{text-align:center;margin-bottom:6px}
+.brand h1{font-family:'Lilita One',cursive;font-size:clamp(2rem,5vw,3.2rem);background:linear-gradient(180deg,#b8ffc9,#4ade80 45%,#16a34a);-webkit-background-clip:text;background-clip:text;color:transparent;line-height:1.05}
+.brand p{color:#9fd4b0;font-size:.92rem;margin-top:4px}
+.tabs{display:flex;gap:6px;justify-content:center;margin:12px 0;flex-wrap:wrap}
+.tab{border:1px solid transparent;background:rgba(255,255,255,.04);color:#a8d5b8;padding:8px 14px;border-radius:999px;font:600 .86rem Fredoka,sans-serif;cursor:pointer}
+.tab:hover{background:rgba(125,255,154,.1);color:#e8ffe8}
+.tab.active{background:linear-gradient(180deg,rgba(74,222,128,.25),rgba(22,163,74,.2));border-color:rgba(125,255,154,.45);color:#d1ffdc}
+.view{display:none}.view.active{display:block}
+.stats-row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:10px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.08);font-weight:600;font-size:.82rem}
+.chip.gold{color:var(--gold);border-color:rgba(241,196,15,.35)}
+.chip.wave{color:#7ec8ff;border-color:rgba(126,200,255,.3)}
+.chip.best{color:#ff9f7a;border-color:rgba(255,159,122,.3)}
+.chip.armor{color:#c4b5fd;border-color:rgba(196,181,253,.3)}
+.chip.class{color:#f9a8d4;border-color:rgba(249,168,212,.3)}
+.btn-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+.btn{appearance:none;border:none;cursor:pointer;font:700 .95rem Fredoka,sans-serif;padding:11px 22px;border-radius:14px;transition:.15s}
+.btn:hover{transform:translateY(-2px);filter:brightness(1.08)}
+.btn.primary{background:linear-gradient(180deg,#6ee7a0,#22c55e 55%,#15803d);color:#052e16;box-shadow:0 7px 0 #14532d}
+.btn.ghost{background:rgba(255,255,255,.06);color:#d1ffdc;border:1px solid rgba(125,255,154,.3)}
+.btn.forge{background:linear-gradient(180deg,#fbbf24,#d97706);color:#1c1004;box-shadow:0 6px 0 #78350f}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none!important;filter:none!important}
+.section-title{font-family:'Lilita One',cursive;font-size:1.1rem;color:#d1ffdc;margin:6px 0 10px}
+.shop-grid,.map-grid,.class-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.filter-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;justify-content:center}
+.filter-chip{border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.25);color:#9fd4b0;padding:6px 12px;border-radius:999px;font:600 .78rem Fredoka,sans-serif;cursor:pointer}
+.filter-chip.active{border-color:#f1c40f;color:#fde68a;background:rgba(241,196,15,.12)}
+.card{position:relative;padding:13px;border-radius:16px;background:linear-gradient(165deg,rgba(255,255,255,.05),rgba(0,0,0,.22));border:1px solid rgba(255,255,255,.08);overflow:hidden;transition:.2s}
+.card::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at top right,var(--accent,rgba(74,222,128,.18)),transparent 55%);pointer-events:none}
+.card:hover{transform:translateY(-2px);border-color:rgba(125,255,154,.35)}
+.card.owned{border-color:rgba(74,222,128,.45)}
+.card.equipped,.card.selected{border-color:#f1c40f;box-shadow:0 0 0 1px rgba(241,196,15,.35),0 0 20px rgba(241,196,15,.12)}
+.card.locked{opacity:.7}
+.card h3{font-size:1.02rem;margin-bottom:3px;position:relative}
+.card .tag{display:inline-block;font-size:.66rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 7px;border-radius:999px;background:rgba(0,0,0,.35);color:var(--accent-text,#a7f3d0);margin-bottom:5px}
+.card p{color:#9fd4b0;font-size:.8rem;line-height:1.35;margin-bottom:8px;min-height:2.3em}
+.card .meta{display:flex;justify-content:space-between;gap:6px;font-size:.78rem;margin-bottom:9px;color:#c5ecd3;flex-wrap:wrap}
+.card .price{color:var(--gold);font-weight:700}
+.card .lvl{color:#fbbf24;font-weight:700}
+.card .actions{display:flex;gap:6px;flex-wrap:wrap}
+.card .actions .btn{flex:1;padding:8px 10px;font-size:.8rem;border-radius:10px;min-width:68px}
+.forge-note,.hint{text-align:center;color:#9fd4b0;font-size:.86rem;margin-bottom:12px;line-height:1.4}
+.howto{color:#9fd4b0;line-height:1.55;font-size:.92rem}
+.howto li{margin:6px 0 6px 18px}.howto strong{color:#d1ffdc}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;transition:opacity .3s}
+#hud.active{opacity:1}
+.hud-top{display:flex;justify-content:space-between;align-items:flex-start;padding:14px 18px;gap:10px}
+.hud-box{background:var(--panel);border:1px solid var(--stroke);border-radius:14px;padding:9px 12px;backdrop-filter:blur(8px)}
+.hud-box .label{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;color:#7fb896;margin-bottom:2px}
+.hud-box .value{font-family:'Lilita One',cursive;font-size:1.2rem;line-height:1}
+.hp-bar{width:170px;height:11px;background:rgba(0,0,0,.45);border-radius:999px;overflow:hidden;margin-top:5px;border:1px solid rgba(255,255,255,.08)}
+.hp-fill{height:100%;width:100%;background:linear-gradient(90deg,#ef4444,#f97316,#22c55e);border-radius:inherit;transition:width .2s}
+.wave-banner{position:absolute;top:22%;left:50%;transform:translateX(-50%) scale(.8);font-family:'Lilita One',cursive;font-size:clamp(1.8rem,5vw,3.2rem);color:#fff;text-shadow:0 4px 0 #14532d,0 0 40px rgba(74,222,128,.6);opacity:0;pointer-events:none;white-space:nowrap}
+.wave-banner.show{animation:wavePop 2.2s ease forwards}
+@keyframes wavePop{0%{opacity:0;transform:translateX(-50%) scale(.6) translateY(20px)}18%{opacity:1;transform:translateX(-50%) scale(1.08)}70%{opacity:1}100%{opacity:0;transform:translateX(-50%) scale(1.1) translateY(-24px)}}
+#pauseOverlay .panel,#gameOver .panel{text-align:center;width:min(420px,92vw)}
+#pauseOverlay h2,#gameOver h2{font-family:'Lilita One',cursive;font-size:2.3rem;margin-bottom:8px}
+#gameOver .result{color:#9fd4b0;margin-bottom:16px;line-height:1.5}
+.controls-hint{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--stroke);border-radius:999px;padding:7px 14px;font-size:.78rem;color:#9fd4b0;white-space:nowrap}
+.story-path{display:flex;flex-direction:column;gap:10px;margin:8px 0 14px}
+.island-card{padding:14px;border-radius:16px;border:1px solid rgba(255,255,255,.1);background:linear-gradient(165deg,rgba(255,255,255,.05),rgba(0,0,0,.25))}
+.island-card h3{margin-bottom:6px}
+.island-card.locked{opacity:.55}
+.node-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.node-btn{appearance:none;border:1px solid rgba(125,255,154,.25);background:rgba(0,0,0,.3);color:#d1ffdc;padding:8px 12px;border-radius:12px;font:600 .78rem Fredoka,sans-serif;cursor:pointer}
+.node-btn:hover{border-color:#f1c40f;color:#fde68a}
+.node-btn.done{opacity:.55;border-color:rgba(74,222,128,.4)}
+.node-btn:disabled{opacity:.4;cursor:not-allowed}
+.dialogue-box{max-width:520px;margin:0 auto;text-align:left}
+.dialogue-box .npc{font-family:'Lilita One',cursive;font-size:1.4rem;margin-bottom:8px}
+.dialogue-box .line{color:#c5ecd3;line-height:1.5;min-height:3.2em;margin-bottom:14px}
+@media(max-width:640px){.panel{padding:16px 12px 20px}.hp-bar{width:110px}.controls-hint{font-size:.68rem}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+  <div class="hud-top">
+    <div class="hud-box"><div class="label">Health</div><div class="value" id="hudHpText">100</div><div class="hp-bar"><div class="hp-fill" id="hudHp"></div></div></div>
+    <div class="hud-box" style="text-align:center"><div class="label">Wave</div><div class="value" id="hudWave">1</div></div>
+    <div class="hud-box" style="text-align:right"><div class="label">Coins</div><div class="value" id="hudCoins" style="color:#f1c40f">0</div></div>
+  </div>
+  <div class="wave-banner" id="waveBanner">WAVE 1</div>
+  <div class="controls-hint">WASD move · Click/Space attack · Esc pause</div>
+</div>
+
+<div class="overlay active" id="menu">
+  <div class="panel">
+    <div class="brand"><h1>Slime Survivors</h1><p>Pick a class, unlock worlds, forge legend gear.</p></div>
+    <div class="stats-row">
+      <div class="chip gold">🪙 <span id="menuCoins">0</span></div>
+      <div class="chip wave">🌊 <span id="menuBest">0</span></div>
+      <div class="chip class">🎖️ <span id="menuClass">Bruiser</span></div>
+      <div class="chip best">⚔️ <span id="menuWeapon">Starter Sword</span></div>
+      <div class="chip armor">🛡️ <span id="menuArmor">Leaf Wrap</span></div>
+    </div>
+    <div class="tabs">
+      <button class="tab active" data-tab="play">Play</button>
+      <button class="tab" data-tab="story">Story</button>
+      <button class="tab" data-tab="board">Ranks</button>
+      <button class="tab" data-tab="class">Classes</button>
+      <button class="tab" data-tab="shop">Weapons</button>
+      <button class="tab" data-tab="armor">Armor</button>
+      <button class="tab" data-tab="forge">Forge</button>
+      <button class="tab" data-tab="howto">Help</button>
+    </div>
+
+    <div class="view active" id="view-play">
+      <p class="hint">Each map lists exact enemy HP / damage / coin / speed multipliers. Bow maps start at Shadowfen.</p>
+      <div class="map-grid" id="mapGrid"></div>
+      <div class="btn-row"><button class="btn primary" id="btnStart">Start Run</button></div>
+    </div>
+    <div class="view" id="view-story">
+      <p class="hint">One connected adventure. Walk the path, clear waves, talk to captains. Story gear stays in Story only — just for fun.</p>
+      <div class="btn-row" style="margin:18px 0">
+        <button class="btn primary" id="btnStoryPlay" style="font-size:1.15rem;padding:16px 36px">▶ Play Story</button>
+      </div>
+      <p class="hint" id="storyProgressHint">Progress saves automatically.</p>
+    </div>
+    <div class="view" id="view-board">
+      <p class="hint">Global ranks sync between GitHub Pages and the local file via the same cloud list.</p>
+      <div class="stats-row" style="margin-bottom:12px">
+        <div class="chip">👤 <span id="playerNameChip">Player</span></div>
+        <button class="btn ghost" id="btnRename" style="padding:8px 14px;font-size:.85rem">Change Name</button>
+        <button class="btn ghost" id="btnRefreshLb" style="padding:8px 14px;font-size:.85rem">Refresh</button>
+      </div>
+      <div id="lbList" style="max-width:520px;margin:0 auto"></div>
+      <p class="hint" style="margin-top:12px;font-size:.78rem">Cloud URL (shared by all players — keep the same in your GitHub copy):</p>
+      <input id="lbUrlInput" style="width:100%;max-width:640px;display:block;margin:6px auto 10px;padding:10px 12px;border-radius:10px;border:1px solid rgba(125,255,154,.3);background:rgba(0,0,0,.35);color:#e8ffe8;font:600 .8rem Fredoka,sans-serif" />
+      <div class="btn-row"><button class="btn forge" id="btnSaveLbUrl">Save Cloud URL</button></div>
+    </div>
+    <div class="view" id="view-class">
+      <p class="hint">Descriptions list exact bonuses (damage ×, HP, dodge, crit, unlock cost). Shadow-line classes are strongest and most expensive.</p>
+      <div class="class-grid" id="classGrid"></div>
+    </div>
+    <div class="view" id="view-shop">
+      <div class="filter-row" id="weaponFilters"></div>
+      <div class="shop-grid" id="shopGrid"></div>
+    </div>
+    <div class="view" id="view-armor">
+      <div class="filter-row" id="armorFilters"></div>
+      <div class="shop-grid" id="armorGrid"></div>
+    </div>
+    <div class="view" id="view-forge">
+      <p class="forge-note">Upgrade owned gear to Lv 5. Weapons gain damage & speed · Armor gains HP & defense.</p>
+      <div class="section-title">🔥 Weapons</div><div class="shop-grid" id="forgeWeapons"></div>
+      <div class="section-title" style="margin-top:14px">🔥 Armor</div><div class="shop-grid" id="forgeArmor"></div>
+    </div>
+    <div class="view" id="view-howto">
+      <ul class="howto">
+        <li><strong>Move</strong> WASD / Arrows · <strong>Attack</strong> Click or Space toward cursor.</li>
+        <li><strong>Classes</strong> have Power Ranks (PR). Shadow-line classes are strongest and cost a lot to unlock.</li>
+        <li>Unlock <strong>worlds</strong> with coins. From <strong>Shadowfen</strong> onward you can equip <strong>bows</strong>.</li>
+        <li><strong>Story</strong>: walk a connected path, fight waves, meet captains. Story loot never enters normal mode.</li>
+        <li><strong>Ranks</strong>: register a name; scores sync for GitHub Pages + local file via one cloud URL.</li>
+        <li>Harder worlds = stronger enemies + richer coin drops. Esc pauses.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="pauseOverlay">
+  <div class="panel"><h2>Paused</h2><p style="color:#9fd4b0;margin-bottom:16px">The night waits…</p>
+    <div class="btn-row"><button class="btn primary" id="btnResume">Resume</button><button class="btn ghost" id="btnQuit">Quit</button></div>
+  </div>
+</div>
+<div class="overlay" id="gameOver">
+  <div class="panel"><h2>Slime Squished!</h2><div class="result" id="goResult"></div>
+    <div class="btn-row"><button class="btn primary" id="btnRetry">Try Again</button><button class="btn ghost" id="btnMenu">Menu</button></div>
+  </div>
+</div>
+<div class="overlay" id="dialogueOverlay">
+  <div class="panel dialogue-box">
+    <div class="npc" id="dlgNpc">NPC</div>
+    <div class="line" id="dlgLine">...</div>
+    <div class="btn-row">
+      <button class="btn primary" id="dlgNext">Next</button>
+      <button class="btn ghost" id="dlgSkip">Skip</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+let W=0,H=0,dpr=1;
+const LS_KEY='slime_survivors_v6';
+const MAX_LEVEL=5;
+// Shared cloud leaderboard (GitHub Pages + local file). Paste YOUR Firebase RTDB URL ending in /scores.json
+// Firebase rules example: { "rules": { "scores": { ".read": true, ".write": true } } }
+const DEFAULT_LB_URL = localStorage.getItem('slime_lb_cloud') || 'https://slime-survivors-scores-default-rtdb.firebaseio.com/scores.json';
+
+const WORLDS = [
+  {id:'graveyard',name:'Moonlit Graveyard',icon:'🌙',cost:0,desc:'Classic undead hunting grounds. Learn the ropes.',hpMul:1,dmgMul:1,coinMul:1,speedMul:1,theme:'moss',accent:'#86efac',bestKey:'bestGraveyard',bows:false},
+  {id:'abyss',name:'Abyss Realm',icon:'🕳️',cost:500,desc:'Purple nightmare dimension. Tougher foes, richer loot.',hpMul:1.75,dmgMul:1.55,coinMul:2.7,speedMul:1.08,theme:'abyss',accent:'#c4b5fd',bestKey:'bestAbyss',bows:false},
+  {id:'ember',name:'Ember Wastes',icon:'🔥',cost:900,desc:'Scorched dunes of living cinders and ash beasts.',hpMul:2.1,dmgMul:1.8,coinMul:3.4,speedMul:1.1,theme:'ember',accent:'#fb923c',bestKey:'bestEmber',bows:false},
+  {id:'frost',name:'Frost Hollow',icon:'❄️',cost:1400,desc:'Frozen crypts where time itself seems to shiver.',hpMul:2.45,dmgMul:2.0,coinMul:4.1,speedMul:1.05,theme:'frost',accent:'#7dd3fc',bestKey:'bestFrost',bows:false},
+  {id:'storm',name:'Storm Peaks',icon:'⚡',cost:2000,desc:'Thunder-split mountains ruled by volt-born horrors.',hpMul:2.9,dmgMul:2.3,coinMul:5.0,speedMul:1.15,theme:'storm',accent:'#fde047',bestKey:'bestStorm',bows:false},
+  {id:'verdant',name:'Verdant Rot',icon:'🌿',cost:2700,desc:'Overgrown plague jungles that hunger for slime.',hpMul:3.4,dmgMul:2.6,coinMul:6.2,speedMul:1.12,theme:'verdant',accent:'#a3e635',bestKey:'bestVerdant',bows:false},
+  {id:'celestial',name:'Celestial Rift',icon:'✨',cost:3600,desc:'Endgame star-wound. Mythic payouts.',hpMul:4.0,dmgMul:3.0,coinMul:8.0,speedMul:1.18,theme:'celestial',accent:'#fbbf24',bestKey:'bestCelestial',bows:false},
+  {id:'shadowfen',name:'Shadowfen Marshes',icon:'🏹',cost:4500,desc:'Bow era begins. Foggy marshlands of whispering archers.',hpMul:4.5,dmgMul:3.3,coinMul:9.5,speedMul:1.2,theme:'shadow',accent:'#64748b',bestKey:'bestShadowfen',bows:true},
+  {id:'crystal',name:'Crystal Caverns',icon:'💎',cost:5500,desc:'Glittering caves. Crystal bows and refracted death.',hpMul:5.1,dmgMul:3.7,coinMul:11,speedMul:1.2,theme:'crystal',accent:'#67e8f9',bestKey:'bestCrystal',bows:true},
+  {id:'boneisles',name:'Bone Isles',icon:'☠️',cost:6800,desc:'Skeleton archipelagos ruled by bonebow warlords.',hpMul:5.8,dmgMul:4.1,coinMul:13,speedMul:1.22,theme:'bone',accent:'#e7e5e4',bestKey:'bestBone',bows:true},
+  {id:'mirage',name:'Mirage Dunes',icon:'🏜️',cost:8200,desc:'Heat-warped deserts. Phantom arrows that never miss.',hpMul:6.5,dmgMul:4.6,coinMul:15.5,speedMul:1.25,theme:'mirage',accent:'#fbbf24',bestKey:'bestMirage',bows:true},
+  {id:'nether',name:'Nether Crown',icon:'👑',cost:10000,desc:'Final throne world. Bows of ruin and royal armor.',hpMul:7.5,dmgMul:5.2,coinMul:19,speedMul:1.28,theme:'nether',accent:'#f43f5e',bestKey:'bestNether',bows:true},
+  {id:'aether',name:'Aether Spire',icon:'☁️',cost:12000,desc:'Floating sky ruins. Windsteel and cloudforged bows.',hpMul:8.2,dmgMul:5.6,coinMul:22,speedMul:1.3,theme:'aether',accent:'#bae6fd',bestKey:'bestAether',bows:true},
+  {id:'tidal',name:'Tidal Grave',icon:'🌊',cost:14500,desc:'Sunken cathedral depths. Tidebows and coral plate.',hpMul:9.0,dmgMul:6.1,coinMul:26,speedMul:1.3,theme:'tidal',accent:'#38bdf8',bestKey:'bestTidal',bows:true},
+  {id:'blight',name:'Blight Nest',icon:'🦠',cost:17000,desc:'Living plague hive. Toxic bows and chitin armor.',hpMul:10,dmgMul:6.7,coinMul:30,speedMul:1.32,theme:'blight',accent:'#a3e635',bestKey:'bestBlight',bows:true},
+  {id:'forge',name:'Magma Forge',icon:'⚒️',cost:20000,desc:'Molten smith-world. Ember bows and slag plate.',hpMul:11,dmgMul:7.3,coinMul:35,speedMul:1.33,theme:'forge',accent:'#fb923c',bestKey:'bestForge',bows:true},
+  {id:'omega',name:'Omega Gate',icon:'♾️',cost:25000,desc:'The last world. Reality unravels. Ultimate gear.',hpMul:13,dmgMul:8.5,coinMul:45,speedMul:1.35,theme:'omega',accent:'#e879f9',bestKey:'bestOmega',bows:true}
+];
+
+function CLS(o){return {damage:1,hp:0,defense:0,speed:0,cooldown:1,range:1,dodge:0,thorns:0,lifesteal:0,crit:0,power:100,rank:'D',cost:0,shadow:false,accent:'rgba(255,255,255,.2)',accentText:'#ddd',...o}}
+const CLASSES = [
+  CLS({id:'bruiser',name:'Bruiser',tag:'Power',color:'#f97316',desc:'Heavy hitter. More damage and HP, slightly slower.',damage:1.22,hp:40,defense:0.04,speed:-15,crit:0.05,power:320,rank:'C',cost:0}),
+  // Shadow line — high Power Rank, very expensive
+  CLS({id:'shadow',name:'Shadow',tag:'Shadow',color:'#a78bfa',desc:'Umbral phantom. Extreme speed, dodge, and crits. Power Rank SS.',damage:1.28,speed:55,cooldown:0.82,range:1.12,dodge:0.22,crit:0.3,lifesteal:0.06,power:980,rank:'SS',cost:42000,shadow:true}),
+  CLS({id:'arcanist',name:'Arcanist',tag:'Magic',color:'#38bdf8',desc:'Spellblade. Faster casts, longer reach.',damage:1.12,hp:10,cooldown:0.82,range:1.22,dodge:0.04,crit:0.08,power:410,rank:'B',cost:2200}),
+  CLS({id:'bulwark',name:'Bulwark',tag:'Tank',color:'#94a3b8',desc:'Living fortress. Defense, thorns, bulk.',damage:0.95,hp:70,defense:0.16,speed:-30,cooldown:1.05,range:0.95,dodge:0.02,thorns:14,power:380,rank:'C',cost:1800}),
+  CLS({id:'ravager',name:'Ravager',tag:'Frenzy',color:'#f43f5e',desc:'Glass cannon with lifesteal.',damage:1.35,hp:-15,speed:20,cooldown:0.88,range:1.08,dodge:0.06,lifesteal:0.12,crit:0.1,power:520,rank:'A',cost:5500}),
+  CLS({id:'ranger',name:'Ranger',tag:'Bow',color:'#86efac',desc:'Bow specialist. Range and attack speed.',damage:1.1,hp:15,speed:25,cooldown:0.85,range:1.35,dodge:0.08,crit:0.12,power:450,rank:'B',cost:3200}),
+  CLS({id:'monk',name:'Monk',tag:'Balance',color:'#fde68a',desc:'Balanced fighter. Mild bonuses everywhere.',damage:1.12,hp:25,defense:0.06,speed:15,cooldown:0.92,range:1.08,dodge:0.08,crit:0.08,power:360,rank:'C',cost:1500}),
+  CLS({id:'necromancer',name:'Necromancer',tag:'Shadow',color:'#c4b5fd',desc:'Shadow drain mage. High Power Rank — costly.',damage:1.26,hp:10,cooldown:0.8,range:1.2,lifesteal:0.14,crit:0.14,dodge:0.08,power:860,rank:'S',cost:28000,shadow:true}),
+  CLS({id:'paladin',name:'Paladin',tag:'Holy',color:'#fef08a',desc:'Holy tank with regen-friendly bulk.',damage:1.05,hp:55,defense:0.12,speed:-10,thorns:8,dodge:0.04,power:400,rank:'B',cost:2600}),
+  CLS({id:'rogue',name:'Rogue',tag:'Shadow',color:'#94a3b8',desc:'Shadow backstabber. Crits and dodge. Expensive rank A+.',damage:1.22,speed:42,cooldown:0.84,dodge:0.24,crit:0.34,power:790,rank:'S',cost:24000,shadow:true}),
+  CLS({id:'elementalist',name:'Elementalist',tag:'Elements',color:'#67e8f9',desc:'Long-range elemental caster.',damage:1.2,hp:10,cooldown:0.8,range:1.4,crit:0.1,power:480,rank:'A',cost:4800}),
+  CLS({id:'berserker',name:'Berserker',tag:'Rage',color:'#ef4444',desc:'Max damage, fragile frame.',damage:1.45,hp:-25,speed:30,cooldown:0.84,lifesteal:0.08,crit:0.12,power:560,rank:'A',cost:6200}),
+  CLS({id:'warden',name:'Warden',tag:'Guard',color:'#4ade80',desc:'Thorns and armor focus.',damage:1.0,hp:45,defense:0.14,speed:-5,thorns:18,dodge:0.05,power:390,rank:'C',cost:2000}),
+  CLS({id:'assassin',name:'Assassin',tag:'Shadow',color:'#6366f1',desc:'Shadow lethal strikes. Near-top Power Rank.',damage:1.38,speed:52,cooldown:0.8,range:1.0,dodge:0.2,crit:0.4,lifesteal:0.05,power:920,rank:'SS',cost:36000,shadow:true}),
+  CLS({id:'sage',name:'Sage',tag:'Mind',color:'#e879f9',desc:'Cooldownoldown master and reach.',damage:1.08,hp:20,defense:0.04,cooldown:0.75,range:1.3,dodge:0.06,crit:0.06,power:470,rank:'B',cost:4000}),
+  CLS({id:'gladiator',name:'Gladiator',tag:'Arena',color:'#fb923c',desc:'Arena champion. Damage and HP.',damage:1.28,hp:35,defense:0.05,speed:5,crit:0.1,power:500,rank:'A',cost:5000}),
+  CLS({id:'hunter',name:'Hunter',tag:'Track',color:'#a3e635',desc:'Tracker. Speed, range, mild crit.',damage:1.14,hp:10,speed:30,cooldown:0.87,range:1.25,crit:0.15,power:430,rank:'B',cost:2800}),
+  CLS({id:'shambler',name:'Shambler',tag:'Odd',color:'#84cc16',desc:'Weird tank. Slow but thorny.',damage:0.9,hp:90,defense:0.2,speed:-40,cooldown:1.1,thorns:22,power:340,rank:'C',cost:1200}),
+  CLS({id:'duelist',name:'Duelist',tag:'Finesse',color:'#f472b6',desc:'Finesse blade. Crit and speed.',damage:1.2,speed:28,cooldown:0.86,dodge:0.12,crit:0.22,power:490,rank:'A',cost:4500}),
+  CLS({id:'oracle',name:'Oracle',tag:'Fate',color:'#ddd6fe',desc:'Fate-touched. Cooldown and lifesteal.',damage:1.1,hp:20,cooldown:0.78,range:1.2,lifesteal:0.09,crit:0.1,power:460,rank:'B',cost:3500}),
+  // Extra shadow elites
+  CLS({id:'nightblade',name:'Nightblade',tag:'Shadow',color:'#7c3aed',desc:'Elite shadow cutter. Power Rank S+.',damage:1.32,speed:48,cooldown:0.78,range:1.08,dodge:0.26,crit:0.36,lifesteal:0.08,power:940,rank:'SS',cost:48000,shadow:true}),
+  CLS({id:'voidshade',name:'Voidshade',tag:'Shadow',color:'#4c1d95',desc:'Top shadow. Reality-slip assassin. Max Power Rank.',damage:1.42,hp:15,speed:60,cooldown:0.74,range:1.15,dodge:0.28,crit:0.42,lifesteal:0.1,power:1100,rank:'SSS',cost:65000,shadow:true})
+];
+const RANK_COLOR={D:'#94a3b8',C:'#86efac',B:'#38bdf8',A:'#fbbf24',S:'#f472b6',SS:'#a78bfa',SSS:'#f43f5e'};
+
+function WPN(o){return {arc:1.2,knockback:200,ability:null,world:'graveyard',kind:'melee',pierce:0,multishot:1,accent:'rgba(255,255,255,.2)',accentText:'#ddd',...o}}
+function ARM(o){return {defense:0,speed:0,thorns:0,dodge:0,regen:0,world:'graveyard',accent:'rgba(255,255,255,.2)',accentText:'#ddd',...o}}
+function BOW(o){return WPN({kind:'bow',arc:0.2,range:o.range||320,cooldown:o.cooldown||0.42,knockback:80,...o})}
+
+const WEAPONS = [
+  // Graveyard core
+  WPN({id:'starter',name:'Starter Sword',tag:'Basic',desc:'Sticky wooden practice blade.',price:0,color:'#c0c8d0',damage:18,range:78,arc:1.15,cooldown:0.38,knockback:180}),
+  WPN({id:'ember',name:'Ember Cleaver',tag:'Fire',desc:'Leaves a burning trail.',price:60,color:'#ff7a3d',damage:24,range:86,cooldown:0.36,ability:'firetrail'}),
+  WPN({id:'frost',name:'Frostbite Edge',tag:'Ice',desc:'Chills enemies on hit.',price:100,color:'#7dd3fc',damage:22,range:84,cooldown:0.34,ability:'frost'}),
+  WPN({id:'thunder',name:'Thunder Fang',tag:'Lightning',desc:'Chains lightning between foes.',price:160,color:'#fde047',damage:26,range:90,cooldown:0.32,ability:'lightning'}),
+  WPN({id:'vampiric',name:'Vampiric Fangblade',tag:'Lifesteal',desc:'Heal on every kill.',price:220,color:'#f472b6',damage:28,range:88,cooldown:0.34,ability:'lifesteal'}),
+  WPN({id:'chaos',name:'Chaos Reaver',tag:'Nova',desc:'Chance to unleash shockwave novas.',price:350,color:'#a78bfa',damage:36,range:105,arc:1.55,cooldown:0.3,knockback:260,ability:'nova'}),
+  WPN({id:'gale',name:'Gale Daggers',tag:'Wind',desc:'Blistering multi-hit speed.',price:380,color:'#86efac',damage:28,range:78,cooldown:0.14,knockback:160,ability:'multihit'}),
+  WPN({id:'venom',name:'Venom Whip',tag:'Poison',desc:'Toxic stacks melt foes.',price:420,color:'#a3e635',damage:38,range:118,arc:1.45,cooldown:0.32,ability:'poison'}),
+  WPN({id:'crystal',name:'Crystal Rapier',tag:'Crit',desc:'High critical chance thrusts.',price:460,color:'#67e8f9',damage:36,range:110,arc:0.85,cooldown:0.22,ability:'crit'}),
+  WPN({id:'solar',name:'Solar Pike',tag:'Beam',desc:'Piercing sunbeam line.',price:500,color:'#fcd34d',damage:44,range:190,arc:0.6,cooldown:0.36,ability:'beam'}),
+  WPN({id:'bloodthorn',name:'Bloodthorn Spear',tag:'Bleed',desc:'Stacking bleed wounds.',price:540,color:'#f87171',damage:42,range:125,arc:1.05,cooldown:0.28,ability:'bleed'}),
+  WPN({id:'mirror',name:'Mirror Blade',tag:'Aura',desc:'Damaging aura around you.',price:580,color:'#e2e8f0',damage:40,range:100,cooldown:0.28,ability:'aura'}),
+  WPN({id:'phantom',name:'Phantom Katana',tag:'Ghost',desc:'Afterimage follow-up cuts.',price:620,color:'#e9d5ff',damage:42,range:115,cooldown:0.26,ability:'afterimage'}),
+  WPN({id:'starfall',name:'Starfall Scythe',tag:'Cosmic',desc:'Stars rain on hit targets.',price:680,color:'#818cf8',damage:46,range:120,arc:1.5,cooldown:0.3,ability:'starfall'}),
+  WPN({id:'gravemaw',name:'Gravemaw Axe',tag:'Heavy',desc:'Crushing slam AoE.',price:740,color:'#fb923c',damage:72,range:120,arc:1.9,cooldown:0.52,knockback:420,ability:'slam'}),
+  WPN({id:'void',name:'Void Cleaver',tag:'Void',desc:'Pull and execute low HP.',price:820,color:'#6d28d9',damage:58,range:125,arc:1.65,cooldown:0.26,knockback:120,ability:'void'}),
+  // Abyss weapons (kept from prior)
+  WPN({id:'tide',name:'Tidebreaker',tag:'Water',world:'abyss',desc:'Splash damage on hit.',price:900,color:'#38bdf8',damage:52,range:118,cooldown:0.27,ability:'splash'}),
+  WPN({id:'quake',name:'Quake Maul',tag:'Earth',world:'abyss',desc:'Stuns enemies solid.',price:980,color:'#a8a29e',damage:64,range:112,arc:1.55,cooldown:0.4,knockback:380,ability:'stun'}),
+  WPN({id:'soul',name:'Soul Harvester',tag:'Spirit',world:'abyss',desc:'Huge kill heal.',price:1060,color:'#e879f9',damage:50,range:120,cooldown:0.26,ability:'lifesteal'}),
+  WPN({id:'prism',name:'Prism Edge',tag:'Light',world:'abyss',desc:'Wide piercing beam.',price:1140,color:'#fef08a',damage:56,range:210,arc:0.7,cooldown:0.32,ability:'beam'}),
+  WPN({id:'night',name:'Nightshard Blades',tag:'Shadow',world:'abyss',desc:'Triple afterimages.',price:1220,color:'#6366f1',damage:48,range:118,cooldown:0.24,ability:'afterimage'}),
+  WPN({id:'sunforge',name:'Sunforge Saber',tag:'Solar',world:'abyss',desc:'Kills explode.',price:1300,color:'#fb923c',damage:54,range:122,cooldown:0.28,ability:'explode'}),
+  WPN({id:'rift',name:'Riftwalker Katana',tag:'Warp',world:'abyss',desc:'Dash with every slash.',price:1400,color:'#22d3ee',damage:58,range:130,cooldown:0.25,ability:'rift'}),
+  WPN({id:'chrono',name:'Chronoblade',tag:'Time',world:'abyss',desc:'Slow nearby foes.',price:1500,color:'#f472b6',damage:55,range:124,cooldown:0.27,ability:'chronos'}),
+  WPN({id:'doom',name:'Doomcleaver',tag:'Ruin',world:'abyss',desc:'Frequent catastrophic novas.',price:1600,color:'#ef4444',damage:68,range:135,arc:1.7,cooldown:0.28,knockback:320,ability:'nova'}),
+  WPN({id:'genesis',name:'Genesis Reaper',tag:'Mythic',world:'abyss',desc:'Void pull + slam hybrid.',price:1750,color:'#fbbf24',damage:75,range:140,arc:1.75,cooldown:0.24,knockback:300,ability:'void'}),
+  // Ember Wastes — 10
+  WPN({id:'cinder',name:'Cinder Fang',tag:'Fire',world:'ember',desc:'Fast burning bites.',price:1850,color:'#fdba74',damage:62,range:115,cooldown:0.22,ability:'firetrail'}),
+  WPN({id:'magmawhip',name:'Magma Lash',tag:'Lava',world:'ember',desc:'Long molten whip + poison heat.',price:1950,color:'#f97316',damage:66,range:140,arc:1.5,cooldown:0.3,ability:'poison'}),
+  WPN({id:'ashpike',name:'Ashen Pike',tag:'Beam',world:'ember',desc:'Scorching pierce beam.',price:2050,color:'#fb923c',damage:70,range:220,arc:0.65,cooldown:0.33,ability:'beam'}),
+  WPN({id:'blazeaxe',name:'Blazefall Axe',tag:'Heavy',world:'ember',desc:'Eruptive slam.',price:2150,color:'#ea580c',damage:88,range:128,arc:1.85,cooldown:0.48,knockback:400,ability:'slam'}),
+  WPN({id:'sparkdaggers',name:'Spark Daggers',tag:'Wind',world:'ember',desc:'Frenzied multi-hit sparks.',price:2250,color:'#fbbf24',damage:48,range:90,cooldown:0.12,ability:'multihit'}),
+  WPN({id:'coalcleaver',name:'Coal Cleaver',tag:'Stun',world:'ember',desc:'Staggering coal impacts.',price:2350,color:'#78716c',damage:74,range:118,cooldown:0.34,ability:'stun'}),
+  WPN({id:'phoenixblade',name:'Phoenix Blade',tag:'Solar',world:'ember',desc:'Explosive kill chains.',price:2450,color:'#fb7185',damage:72,range:125,cooldown:0.26,ability:'explode'}),
+  WPN({id:'heatwave',name:'Heatwave Saber',tag:'Aura',world:'ember',desc:'Burning aura zone.',price:2550,color:'#f59e0b',damage:68,range:110,cooldown:0.25,ability:'aura'}),
+  WPN({id:'infernova',name:'Infernova',tag:'Nova',world:'ember',desc:'Fire novas on swings.',price:2650,color:'#dc2626',damage:80,range:138,arc:1.65,cooldown:0.27,ability:'nova'}),
+  WPN({id:'solareign',name:'Solar Reign',tag:'Mythic',world:'ember',desc:'Ultimate ember void-execute.',price:2800,color:'#fbbf24',damage:92,range:145,arc:1.7,cooldown:0.23,ability:'void'}),
+  // Frost Hollow — 10
+  WPN({id:'icicle',name:'Icicle Needle',tag:'Ice',world:'frost',desc:'Rapid chilling stabs.',price:2900,color:'#bae6fd',damage:64,range:120,arc:0.9,cooldown:0.2,ability:'frost'}),
+  WPN({id:'glacier',name:'Glacier Greatsword',tag:'Heavy',world:'frost',desc:'Frozen slam quakes.',price:3000,color:'#7dd3fc',damage:95,range:132,arc:1.9,cooldown:0.5,knockback:440,ability:'slam'}),
+  WPN({id:'rimewhip',name:'Rime Whip',tag:'Frost',world:'frost',desc:'Frostbite bleed stacks.',price:3100,color:'#67e8f9',damage:70,range:145,arc:1.4,cooldown:0.29,ability:'bleed'}),
+  WPN({id:'hailscythe',name:'Hail Scythe',tag:'Cosmic',world:'frost',desc:'Hailstone starfall.',price:3200,color:'#a5f3fc',damage:76,range:130,arc:1.5,cooldown:0.28,ability:'starfall'}),
+  WPN({id:'permafrost',name:'Permafrost Edge',tag:'Stun',world:'frost',desc:'Hard freezes on hit.',price:3300,color:'#e0f2fe',damage:78,range:122,cooldown:0.31,ability:'stun'}),
+  WPN({id:'snowdaggers',name:'Snowblind Daggers',tag:'Wind',world:'frost',desc:'Flurry of ice cuts.',price:3400,color:'#f0f9ff',damage:52,range:95,cooldown:0.11,ability:'multihit'}),
+  WPN({id:'crystalbeam',name:'Crystal Beam',tag:'Light',world:'frost',desc:'Frozen laser pierce.',price:3500,color:'#38bdf8',damage:82,range:230,arc:0.55,cooldown:0.34,ability:'beam'}),
+  WPN({id:'aurorablade',name:'Aurora Blade',tag:'Aura',world:'frost',desc:'Chilling damage aura.',price:3600,color:'#818cf8',damage:74,range:118,cooldown:0.24,ability:'aura'}),
+  WPN({id:'absolutezero',name:'Absolute Zero',tag:'Time',world:'frost',desc:'Local time freeze field.',price:3700,color:'#c4b5fd',damage:80,range:128,cooldown:0.26,ability:'chronos'}),
+  WPN({id:'everfrost',name:'Everfrost Reaver',tag:'Mythic',world:'frost',desc:'Pull, freeze, execute.',price:3900,color:'#e0e7ff',damage:100,range:150,arc:1.7,cooldown:0.22,ability:'void'}),
+  // Storm Peaks — 10
+  WPN({id:'voltedge',name:'Volt Edge',tag:'Lightning',world:'storm',desc:'Chain-happy storm steel.',price:4000,color:'#fde047',damage:78,range:125,cooldown:0.22,ability:'lightning'}),
+  WPN({id:'thundermaul',name:'Thunder Maul',tag:'Heavy',world:'storm',desc:'Concussive lightning slam.',price:4150,color:'#facc15',damage:102,range:135,arc:1.85,cooldown:0.46,knockback:450,ability:'slam'}),
+  WPN({id:'skydaggers',name:'Skyrazor Daggers',tag:'Wind',world:'storm',desc:'Lightning-fast flurry.',price:4300,color:'#fef08a',damage:56,range:98,cooldown:0.1,ability:'multihit'}),
+  WPN({id:'boltpike',name:'Bolt Pike',tag:'Beam',world:'storm',desc:'Thunderbolt beam.',price:4450,color:'#fbbf24',damage:88,range:240,arc:0.5,cooldown:0.3,ability:'beam'}),
+  WPN({id:'staticlash',name:'Static Lash',tag:'Shock',world:'storm',desc:'Shocking splash arcs.',price:4600,color:'#fcd34d',damage:80,range:148,arc:1.45,cooldown:0.27,ability:'splash'}),
+  WPN({id:'cloudburst',name:'Cloudburst Saber',tag:'Nova',world:'storm',desc:'Stormburst novas.',price:4750,color:'#eab308',damage:86,range:140,arc:1.6,cooldown:0.25,ability:'nova'}),
+  WPN({id:'galekatana',name:'Gale Katana',tag:'Warp',world:'storm',desc:'Windstep rift dashes.',price:4900,color:'#a3e635',damage:84,range:135,cooldown:0.23,ability:'rift'}),
+  WPN({id:'ionblade',name:'Ion Blade',tag:'Crit',world:'storm',desc:'Charged critical arcs.',price:5050,color:'#84cc16',damage:82,range:128,arc:1.1,cooldown:0.2,ability:'crit'}),
+  WPN({id:'tempest',name:'Tempest Scythe',tag:'Cosmic',world:'storm',desc:'Falling storm stars.',price:5200,color:'#65a30d',damage:90,range:138,arc:1.55,cooldown:0.27,ability:'starfall'}),
+  WPN({id:'godbolt',name:'Godbolt',tag:'Mythic',world:'storm',desc:'Divine void lightning hybrid.',price:5400,color:'#fefce8',damage:110,range:155,arc:1.75,cooldown:0.21,ability:'void'}),
+  // Verdant Rot — 10
+  WPN({id:'thornsword',name:'Thornsword',tag:'Nature',world:'verdant',desc:'Bleeding bramble cuts.',price:5550,color:'#a3e635',damage:86,range:128,cooldown:0.24,ability:'bleed'}),
+  WPN({id:'sporewhip',name:'Spore Whip',tag:'Poison',world:'verdant',desc:'Virulent toxic lash.',price:5700,color:'#84cc16',damage:84,range:155,arc:1.5,cooldown:0.28,ability:'poison'}),
+  WPN({id:'rootmaul',name:'Root Maul',tag:'Heavy',world:'verdant',desc:'Entangling slam.',price:5850,color:'#65a30d',damage:110,range:140,arc:1.9,cooldown:0.48,knockback:430,ability:'slam'}),
+  WPN({id:'blossom',name:'Blossom Edge',tag:'Aura',world:'verdant',desc:'Toxic blossom aura.',price:6000,color:'#bef264',damage:82,range:120,cooldown:0.23,ability:'aura'}),
+  WPN({id:'vinepike',name:'Vine Pike',tag:'Beam',world:'verdant',desc:'Piercing vine laser.',price:6150,color:'#4d7c0f',damage:94,range:245,arc:0.55,cooldown:0.32,ability:'beam'}),
+  WPN({id:'fungal',name:'Fungal Cleaver',tag:'Explode',world:'verdant',desc:'Sporeburst on kills.',price:6300,color:'#166534',damage:90,range:130,cooldown:0.26,ability:'explode'}),
+  WPN({id:'briardaggers',name:'Briar Daggers',tag:'Wind',world:'verdant',desc:'Thorny multi-hit.',price:6450,color:'#bbf7d0',damage:60,range:100,cooldown:0.1,ability:'multihit'}),
+  WPN({id:'mossblade',name:'Mossblade',tag:'Lifesteal',world:'verdant',desc:'Life-draining chlorophyll.',price:6600,color:'#86efac',damage:88,range:132,cooldown:0.24,ability:'lifesteal'}),
+  WPN({id:'canopy',name:'Canopy Scythe',tag:'Cosmic',world:'verdant',desc:'Falling seed-stars.',price:6750,color:'#22c55e',damage:96,range:142,arc:1.55,cooldown:0.26,ability:'starfall'}),
+  WPN({id:'worldtree',name:'Worldroot Reaper',tag:'Mythic',world:'verdant',desc:'Nature void execute.',price:7000,color:'#14532d',damage:118,range:158,arc:1.75,cooldown:0.2,ability:'void'}),
+  // Celestial Rift — 10
+  WPN({id:'stardust',name:'Stardust Needle',tag:'Star',world:'celestial',desc:'Brilliant crit needles.',price:7200,color:'#fde68a',damage:96,range:135,arc:0.9,cooldown:0.18,ability:'crit'}),
+  WPN({id:'nebula',name:'Nebula Whip',tag:'Cosmic',world:'celestial',desc:'Galaxy splash lashes.',price:7400,color:'#c4b5fd',damage:100,range:160,arc:1.5,cooldown:0.25,ability:'splash'}),
+  WPN({id:'comet',name:'Comet Greatsword',tag:'Heavy',world:'celestial',desc:'Comet impact slam.',price:7600,color:'#a78bfa',damage:125,range:148,arc:1.95,cooldown:0.44,knockback:480,ability:'slam'}),
+  WPN({id:'pulsar',name:'Pulsar Pike',tag:'Beam',world:'celestial',desc:'Pulsar pierce beam.',price:7800,color:'#818cf8',damage:108,range:260,arc:0.5,cooldown:0.28,ability:'beam'}),
+  WPN({id:'orbit',name:'Orbit Blades',tag:'Wind',world:'celestial',desc:'Orbital multi-hit swarm.',price:8000,color:'#e9d5ff',damage:70,range:110,cooldown:0.09,ability:'multihit'}),
+  WPN({id:'eclipse',name:'Eclipse Katana',tag:'Ghost',world:'celestial',desc:'Shadow-sun afterimages.',price:8200,color:'#6366f1',damage:104,range:145,cooldown:0.2,ability:'afterimage'}),
+  WPN({id:'supernova',name:'Supernova',tag:'Nova',world:'celestial',desc:'Constant star novas.',price:8400,color:'#f472b6',damage:112,range:150,arc:1.7,cooldown:0.22,ability:'nova'}),
+  WPN({id:'singularity',name:'Singularity Edge',tag:'Void',world:'celestial',desc:'Black-hole pull execute.',price:8600,color:'#4c1d95',damage:120,range:155,arc:1.7,cooldown:0.2,ability:'void'}),
+  WPN({id:'timelace',name:'Timelace Saber',tag:'Time',world:'celestial',desc:'Rewinds enemy speed.',price:8800,color:'#f9a8d4',damage:106,range:140,cooldown:0.21,ability:'chronos'}),
+  WPN({id:'creation',name:"Creation's Edge",tag:'Mythic',world:'celestial',desc:'The final blade. Everything.',price:9200,color:'#fbbf24',damage:140,range:170,arc:1.85,cooldown:0.18,knockback:360,ability:'void'}),
+  // Shadowfen — bows era (10)
+  BOW({id:'oakbow',name:'Oak Longbow',tag:'Bow',world:'shadowfen',desc:'Story starter bow. Clean long shots.',price:9400,color:'#a3784a',damage:95,cooldown:0.4,ability:null}),
+  BOW({id:'fenbow',name:'Fen Whisper Bow',tag:'Bow',world:'shadowfen',desc:'Poison-tipped marsh arrows.',price:9600,color:'#64748b',damage:105,cooldown:0.38,ability:'poison'}),
+  BOW({id:'mistbow',name:'Mist Piercer',tag:'Bow',world:'shadowfen',desc:'Pierces through two foes.',price:9800,color:'#94a3b8',damage:100,cooldown:0.4,pierce:2,ability:null}),
+  BOW({id:'bogbow',name:'Bogsnap Bow',tag:'Bow',world:'shadowfen',desc:'Bleed stacks on impact.',price:10000,color:'#78716c',damage:110,cooldown:0.36,ability:'bleed'}),
+  BOW({id:'reedbow',name:'Reedstorm Bow',tag:'Bow',world:'shadowfen',desc:'Triple reed volley.',price:10200,color:'#a8a29e',damage:78,cooldown:0.34,multishot:3,ability:'multihit'}),
+  BOW({id:'shadebow',name:'Shade Bow',tag:'Bow',world:'shadowfen',desc:'Critical shadow shafts.',price:10400,color:'#475569',damage:115,cooldown:0.35,ability:'crit'}),
+  BOW({id:'mirebow',name:'Mireburst Bow',tag:'Bow',world:'shadowfen',desc:'Splash toxin on hit.',price:10600,color:'#334155',damage:112,cooldown:0.37,ability:'splash'}),
+  BOW({id:'fogbow',name:'Fogcaller Bow',tag:'Bow',world:'shadowfen',desc:'Slows packs with chronos mist.',price:10800,color:'#1e293b',damage:118,cooldown:0.36,ability:'chronos'}),
+  BOW({id:'willowbow',name:'Willowheart Bow',tag:'Bow',world:'shadowfen',desc:'Lifesteal shots.',price:11000,color:'#57534e',damage:120,cooldown:0.34,ability:'lifesteal'}),
+  BOW({id:'nightlongbow',name:'Nightlong Bow',tag:'Mythic',world:'shadowfen',desc:'Exploding night arrows.',price:11500,color:'#0f172a',damage:135,cooldown:0.32,pierce:1,ability:'explode'}),
+  // Crystal Caverns (10)
+  BOW({id:'quartzbow',name:'Quartz Bow',tag:'Bow',world:'crystal',desc:'Refracting crystal shafts.',price:11800,color:'#a5f3fc',damage:125,cooldown:0.34,ability:'splash'}),
+  BOW({id:'prismbow',name:'Prism Longbow',tag:'Bow',world:'crystal',desc:'Beam-like light arrows.',price:12100,color:'#67e8f9',damage:130,cooldown:0.36,ability:'beam'}),
+  BOW({id:'geodebow',name:'Geode Bow',tag:'Bow',world:'crystal',desc:'Stunning mineral tips.',price:12400,color:'#22d3ee',damage:128,cooldown:0.38,ability:'stun'}),
+  BOW({id:'shardbow',name:'Shardstorm Bow',tag:'Bow',world:'crystal',desc:'Five crystal needles.',price:12700,color:'#06b6d4',damage:85,cooldown:0.33,multishot:5,ability:null}),
+  BOW({id:'opalbow',name:'Opal Crit Bow',tag:'Bow',world:'crystal',desc:'Rainbow criticals.',price:13000,color:'#0891b2',damage:132,cooldown:0.32,ability:'crit'}),
+  BOW({id:'sapphirebow',name:'Sapphire Frostbow',tag:'Bow',world:'crystal',desc:'Chilling crystal frost.',price:13300,color:'#0e7490',damage:136,cooldown:0.34,ability:'frost'}),
+  BOW({id:'amethystbow',name:'Amethyst Voidbow',tag:'Bow',world:'crystal',desc:'Pulling void tips.',price:13600,color:'#a78bfa',damage:140,cooldown:0.33,ability:'void'}),
+  BOW({id:'diamondbow',name:'Diamond Piercer',tag:'Bow',world:'crystal',desc:'Pierces entire lines.',price:13900,color:'#e0f2fe',damage:138,cooldown:0.35,pierce:4,ability:null}),
+  BOW({id:'starcrystal',name:'Starcrystal Bow',tag:'Bow',world:'crystal',desc:'Starfall on impact.',price:14200,color:'#c4b5fd',damage:145,cooldown:0.32,ability:'starfall'}),
+  BOW({id:'crowncrystal',name:'Crown Crystal Bow',tag:'Mythic',world:'crystal',desc:'Nova-tipped mythic bow.',price:14800,color:'#f0abfc',damage:160,cooldown:0.3,pierce:2,ability:'nova'}),
+  // Bone Isles (10)
+  BOW({id:'ribbow',name:'Ribcage Bow',tag:'Bow',world:'boneisles',desc:'Bone shafts that bleed.',price:15200,color:'#e7e5e4',damage:145,cooldown:0.33,ability:'bleed'}),
+  BOW({id:'skullbow',name:'Skullshot Bow',tag:'Bow',world:'boneisles',desc:'Exploding skull tips.',price:15600,color:'#d6d3d1',damage:150,cooldown:0.34,ability:'explode'}),
+  BOW({id:'femurbow',name:'Femur Greatbow',tag:'Bow',world:'boneisles',desc:'Heavy stun bolts.',price:16000,color:'#a8a29e',damage:165,cooldown:0.42,ability:'slam'}),
+  BOW({id:'spinebow',name:'Spine Piercer',tag:'Bow',world:'boneisles',desc:'Spinal pierce chain.',price:16400,color:'#78716c',damage:152,cooldown:0.32,pierce:3,ability:null}),
+  BOW({id:'jawbow',name:'Jawsnap Bow',tag:'Bow',world:'boneisles',desc:'Multishot teeth.',price:16800,color:'#57534e',damage:100,cooldown:0.3,multishot:4,ability:null}),
+  BOW({id:'marrowbow',name:'Marrow Bow',tag:'Bow',world:'boneisles',desc:'Lifesteal marrow tips.',price:17200,color:'#fca5a5',damage:155,cooldown:0.31,ability:'lifesteal'}),
+  BOW({id:'gravebow',name:'Gravewind Bow',tag:'Bow',world:'boneisles',desc:'Chronos bone dust.',price:17600,color:'#fecaca',damage:158,cooldown:0.32,ability:'chronos'}),
+  BOW({id:'wraithbow',name:'Wraithbone Bow',tag:'Bow',world:'boneisles',desc:'Ghost afterimage volley.',price:18000,color:'#e9d5ff',damage:150,cooldown:0.3,multishot:2,ability:'afterimage'}),
+  BOW({id:'lichbow',name:'Lich Longbow',tag:'Bow',world:'boneisles',desc:'Poison + pierce.',price:18400,color:'#86efac',damage:162,cooldown:0.31,pierce:2,ability:'poison'}),
+  BOW({id:'deathlongbow',name:'Deathlong Bow',tag:'Mythic',world:'boneisles',desc:'Void execute arrows.',price:19200,color:'#fafaf9',damage:180,cooldown:0.28,pierce:2,ability:'void'}),
+  // Mirage Dunes (10)
+  BOW({id:'sandbow',name:'Sandspire Bow',tag:'Bow',world:'mirage',desc:'Scorching dune arrows.',price:19800,color:'#fde68a',damage:168,cooldown:0.3,ability:'firetrail'}),
+  BOW({id:'heatbow',name:'Heatwave Bow',tag:'Bow',world:'mirage',desc:'Burning aura tips.',price:20400,color:'#fbbf24',damage:170,cooldown:0.3,ability:'aura'}),
+  BOW({id:'miragebow',name:'Mirage Twinbow',tag:'Bow',world:'mirage',desc:'Phantom double shot.',price:21000,color:'#f59e0b',damage:140,cooldown:0.28,multishot:2,ability:'afterimage'}),
+  BOW({id:'dune bow',name:'Dunestrike Bow',tag:'Bow',world:'mirage',desc:'Stun + splash sand.',price:21600,color:'#d97706',damage:175,cooldown:0.32,ability:'stun'}),
+  BOW({id:'oasisbow',name:'Oasis Bow',tag:'Bow',world:'mirage',desc:'Healing steal shafts.',price:22200,color:'#86efac',damage:172,cooldown:0.29,ability:'lifesteal'}),
+  BOW({id:'solar bow',name:'Solar Mirage Bow',tag:'Bow',world:'mirage',desc:'Sunbeam arrows.',price:22800,color:'#fcd34d',damage:180,cooldown:0.3,ability:'beam'}),
+  BOW({id:'phantom bow',name:'Phantom Dune Bow',tag:'Bow',world:'mirage',desc:'Crit mirages.',price:23400,color:'#fdba74',damage:178,cooldown:0.27,ability:'crit'}),
+  BOW({id:'siroccobow',name:'Sirocco Bow',tag:'Bow',world:'mirage',desc:'Five wind needles.',price:24000,color:'#fb923c',damage:110,cooldown:0.26,multishot:5,ability:null}),
+  BOW({id:'glassbow',name:'Glassfire Bow',tag:'Bow',world:'mirage',desc:'Exploding glass tips.',price:24600,color:'#ea580c',damage:185,cooldown:0.28,pierce:1,ability:'explode'}),
+  BOW({id:'sultanbow',name:'Sultan`s Bow',tag:'Mythic',world:'mirage',desc:'Royal nova volleys.',price:25500,color:'#fef3c7',damage:200,cooldown:0.25,pierce:2,multishot:2,ability:'nova'}),
+  // Nether Crown (10)
+  BOW({id:'ashenbow',name:'Ashen Throne Bow',tag:'Bow',world:'nether',desc:'Royal fire arrows.',price:26500,color:'#fb7185',damage:190,cooldown:0.27,ability:'firetrail'}),
+  BOW({id:'bloodbow',name:'Bloodcrown Bow',tag:'Bow',world:'nether',desc:'Bleed monarchy.',price:27500,color:'#f43f5e',damage:195,cooldown:0.26,ability:'bleed'}),
+  BOW({id:'ruinbow',name:'Ruin Piercer',tag:'Bow',world:'nether',desc:'Pierces everything.',price:28500,color:'#e11d48',damage:200,cooldown:0.28,pierce:5,ability:null}),
+  BOW({id:'hellbow',name:'Hellstorm Bow',tag:'Bow',world:'nether',desc:'Quad hell volley.',price:29500,color:'#be123c',damage:130,cooldown:0.24,multishot:4,ability:'explode'}),
+  BOW({id:'doom bow',name:'Doomreign Bow',tag:'Bow',world:'nether',desc:'Constant novas.',price:30500,color:'#9f1239',damage:210,cooldown:0.26,ability:'nova'}),
+  BOW({id:'voidbow',name:'Voidcrown Bow',tag:'Bow',world:'nether',desc:'Execute the weak.',price:31500,color:'#6d28d9',damage:215,cooldown:0.25,pierce:2,ability:'void'}),
+  BOW({id:'chaosbow',name:'Chaos Regalia Bow',tag:'Bow',world:'nether',desc:'Lightning + splash.',price:32500,color:'#a78bfa',damage:205,cooldown:0.24,ability:'lightning'}),
+  BOW({id:'eternitybow',name:'Eternity Bow',tag:'Bow',world:'nether',desc:'Time-lock arrows.',price:33500,color:'#f9a8d4',damage:208,cooldown:0.24,ability:'chronos'}),
+  BOW({id:'sovereignbow',name:'Sovereign Bow',tag:'Bow',world:'nether',desc:'Crit + lifesteal.',price:34500,color:'#fda4af',damage:220,cooldown:0.23,ability:'crit'}),
+  BOW({id:'finalbow',name:'Crown of Arrows',tag:'Mythic',world:'nether',desc:'The last bow. Multishot void ruin.',price:36000,color:'#fff1f2',damage:240,cooldown:0.2,pierce:3,multishot:3,ability:'void'}),
+  // Aether Spire 10
+  BOW({id:'cloudbow',name:'Cloud Piercer',tag:'Bow',world:'aether',desc:'Light wind shafts.',price:38000,color:'#bae6fd',damage:250,cooldown:0.22,pierce:2,ability:null}),
+  BOW({id:'galebow',name:'Gale Volley',tag:'Bow',world:'aether',desc:'Five sky needles.',price:39500,color:'#7dd3fc',damage:160,cooldown:0.2,multishot:5,ability:null}),
+  BOW({id:'skyshard',name:'Skyshard Bow',tag:'Bow',world:'aether',desc:'Crystal wind crits.',price:41000,color:'#38bdf8',damage:260,cooldown:0.21,ability:'crit'}),
+  BOW({id:'zephyrbow',name:'Zephyr Bow',tag:'Bow',world:'aether',desc:'Chronos breeze.',price:42500,color:'#0ea5e9',damage:255,cooldown:0.21,ability:'chronos'}),
+  BOW({id:'cumulus',name:'Cumulus Bow',tag:'Bow',world:'aether',desc:'Splash rain tips.',price:44000,color:'#0284c7',damage:265,cooldown:0.22,ability:'splash'}),
+  BOW({id:'nimbow',name:'Nimbus Bow',tag:'Bow',world:'aether',desc:'Lightning chains.',price:45500,color:'#0369a1',damage:270,cooldown:0.2,ability:'lightning'}),
+  BOW({id:'aetherbeam',name:'Aether Beam Bow',tag:'Bow',world:'aether',desc:'Sky laser arrows.',price:47000,color:'#e0f2fe',damage:275,cooldown:0.23,ability:'beam'}),
+  BOW({id:'driftbow',name:'Driftbow',tag:'Bow',world:'aether',desc:'Rift-step shots.',price:48500,color:'#f0f9ff',damage:268,cooldown:0.2,ability:'rift'}),
+  BOW({id:'stratus',name:'Stratus Nova',tag:'Bow',world:'aether',desc:'Cloud novas.',price:50000,color:'#7dd3fc',damage:280,cooldown:0.2,ability:'nova'}),
+  BOW({id:'spirebow',name:'Spire Crown Bow',tag:'Mythic',world:'aether',desc:'Mythic sky void.',price:52000,color:'#fff',damage:300,cooldown:0.18,pierce:3,multishot:2,ability:'void'}),
+  // Tidal Grave 10
+  BOW({id:'tidebow',name:'Tide Bow',tag:'Bow',world:'tidal',desc:'Salt splash arrows.',price:54000,color:'#38bdf8',damage:290,cooldown:0.2,ability:'splash'}),
+  BOW({id:'coralbow',name:'Coral Longbow',tag:'Bow',world:'tidal',desc:'Bleeding barbs.',price:56000,color:'#fb7185',damage:295,cooldown:0.2,ability:'bleed'}),
+  BOW({id:'abyssbow2',name:'Deep Abyss Bow',tag:'Bow',world:'tidal',desc:'Void undertow.',price:58000,color:'#6366f1',damage:305,cooldown:0.19,ability:'void'}),
+  BOW({id:'tridentbow',name:'Trident Bow',tag:'Bow',world:'tidal',desc:'Triple tides.',price:60000,color:'#22d3ee',damage:200,cooldown:0.18,multishot:3,pierce:1,ability:null}),
+  BOW({id:'pearlbow',name:'Pearl Crit Bow',tag:'Bow',world:'tidal',desc:'Pearl criticals.',price:62000,color:'#e0f2fe',damage:310,cooldown:0.19,ability:'crit'}),
+  BOW({id:'kelpbow',name:'Kelp Lash Bow',tag:'Bow',world:'tidal',desc:'Poison kelp tips.',price:64000,color:'#4ade80',damage:300,cooldown:0.2,ability:'poison'}),
+  BOW({id:'whirlbow',name:'Whirlpool Bow',tag:'Bow',world:'tidal',desc:'Pulling currents.',price:66000,color:'#0ea5e9',damage:315,cooldown:0.19,ability:'void'}),
+  BOW({id:'sirenbow',name:'Siren Bow',tag:'Bow',world:'tidal',desc:'Lifesteal song.',price:68000,color:'#f9a8d4',damage:308,cooldown:0.18,ability:'lifesteal'}),
+  BOW({id:'reefbow',name:'Reefbreaker',tag:'Bow',world:'tidal',desc:'Stun shells.',price:70000,color:'#a78bfa',damage:320,cooldown:0.21,ability:'stun'}),
+  BOW({id:'leviathan',name:'Leviathan Bow',tag:'Mythic',world:'tidal',desc:'Ocean mythic nova.',price:74000,color:'#67e8f9',damage:340,cooldown:0.17,pierce:3,ability:'nova'}),
+  // Blight Nest 10
+  BOW({id:'sporebow',name:'Spore Bow',tag:'Bow',world:'blight',desc:'Toxic clouds.',price:76000,color:'#a3e635',damage:330,cooldown:0.19,ability:'poison'}),
+  BOW({id:'chitinbow',name:'Chitin Bow',tag:'Bow',world:'blight',desc:'Bleed spines.',price:79000,color:'#84cc16',damage:335,cooldown:0.18,ability:'bleed'}),
+  BOW({id:'plaguebow',name:'Plague Volley',tag:'Bow',world:'blight',desc:'Quad plague.',price:82000,color:'#65a30d',damage:220,cooldown:0.17,multishot:4,ability:'poison'}),
+  BOW({id:'hivebow',name:'Hive Bow',tag:'Bow',world:'blight',desc:'Exploding sacs.',price:85000,color:'#4d7c0f',damage:340,cooldown:0.18,ability:'explode'}),
+  BOW({id:'venombow2',name:'Venom Queen Bow',tag:'Bow',world:'blight',desc:'Heavy venom.',price:88000,color:'#166534',damage:350,cooldown:0.18,pierce:2,ability:'poison'}),
+  BOW({id:'rotbow',name:'Rot Nova Bow',tag:'Bow',world:'blight',desc:'Rot novas.',price:91000,color:'#14532d',damage:345,cooldown:0.17,ability:'nova'}),
+  BOW({id:'cystbow',name:'Cyst Piercer',tag:'Bow',world:'blight',desc:'Deep pierce.',price:94000,color:'#bbf7d0',damage:338,cooldown:0.18,pierce:4,ability:null}),
+  BOW({id:'larvabow',name:'Larva Bow',tag:'Bow',world:'blight',desc:'Multihit swarm.',price:97000,color:'#86efac',damage:230,cooldown:0.16,multishot:5,ability:'multihit'}),
+  BOW({id:'blightbeam',name:'Blight Beam',tag:'Bow',world:'blight',desc:'Acid beam tips.',price:100000,color:'#d9f99d',damage:355,cooldown:0.19,ability:'beam'}),
+  BOW({id:'broodbow',name:'Broodmother Bow',tag:'Mythic',world:'blight',desc:'Hive mythic void.',price:106000,color:'#ecfccb',damage:380,cooldown:0.16,pierce:3,multishot:2,ability:'void'}),
+  // Magma Forge 10
+  BOW({id:'slagbow',name:'Slag Bow',tag:'Bow',world:'forge',desc:'Molten splash.',price:110000,color:'#fb923c',damage:370,cooldown:0.17,ability:'splash'}),
+  BOW({id:'anvilbow',name:'Anvil Bow',tag:'Bow',world:'forge',desc:'Stun hammers.',price:114000,color:'#f97316',damage:380,cooldown:0.2,ability:'stun'}),
+  BOW({id:'emberbow2',name:'Forge Ember Bow',tag:'Bow',world:'forge',desc:'Fire trails.',price:118000,color:'#ea580c',damage:375,cooldown:0.17,ability:'firetrail'}),
+  BOW({id:'sparksbow',name:'Sparkstorm',tag:'Bow',world:'forge',desc:'Five sparks.',price:122000,color:'#fbbf24',damage:250,cooldown:0.15,multishot:5,ability:'lightning'}),
+  BOW({id:'crucible',name:'Crucible Bow',tag:'Bow',world:'forge',desc:'Exploding ore.',price:126000,color:'#f59e0b',damage:390,cooldown:0.17,ability:'explode'}),
+  BOW({id:'magma bow',name:'Magma Greatbow',tag:'Bow',world:'forge',desc:'Heavy slam tips.',price:130000,color:'#dc2626',damage:400,cooldown:0.22,ability:'slam'}),
+  BOW({id:'cinderbow2',name:'Cinder Crit',tag:'Bow',world:'forge',desc:'Crit cinders.',price:134000,color:'#fdba74',damage:385,cooldown:0.16,ability:'crit'}),
+  BOW({id:'smeltbow',name:'Smelter Bow',tag:'Bow',world:'forge',desc:'Aura heat.',price:138000,color:'#fed7aa',damage:378,cooldown:0.16,ability:'aura'}),
+  BOW({id:'ironbow',name:'Ironbloom Bow',tag:'Bow',world:'forge',desc:'Lifesteal slag.',price:142000,color:'#94a3b8',damage:388,cooldown:0.16,ability:'lifesteal'}),
+  BOW({id:'godforge',name:'Godforge Bow',tag:'Mythic',world:'forge',desc:'Forge mythic void.',price:150000,color:'#fff7ed',damage:420,cooldown:0.15,pierce:3,ability:'void'}),
+  // Omega Gate 10
+  BOW({id:'nullbow',name:'Null Bow',tag:'Bow',world:'omega',desc:'Reality pierce.',price:160000,color:'#e879f9',damage:430,cooldown:0.15,pierce:5,ability:null}),
+  BOW({id:'fractalbow',name:'Fractal Volley',tag:'Bow',world:'omega',desc:'Six fractals.',price:170000,color:'#d946ef',damage:280,cooldown:0.14,multishot:6,ability:null}),
+  BOW({id:'chronobow2',name:'Omega Chrono',tag:'Bow',world:'omega',desc:'Time lock.',price:180000,color:'#c026d3',damage:440,cooldown:0.15,ability:'chronos'}),
+  BOW({id:'singbow',name:'Singularity Bow',tag:'Bow',world:'omega',desc:'Void execute.',price:190000,color:'#a21caf',damage:450,cooldown:0.14,ability:'void'}),
+  BOW({id:'omnibow',name:'Omni Nova Bow',tag:'Bow',world:'omega',desc:'Endless novas.',price:200000,color:'#86198f',damage:460,cooldown:0.14,ability:'nova'}),
+  BOW({id:'starbow2',name:'Starfall Omega',tag:'Bow',world:'omega',desc:'Cosmic rain.',price:210000,color:'#f5d0fe',damage:455,cooldown:0.14,ability:'starfall'}),
+  BOW({id:'prismbow2',name:'Prism Omega',tag:'Bow',world:'omega',desc:'Beam truth.',price:220000,color:'#f0abfc',damage:465,cooldown:0.15,ability:'beam'}),
+  BOW({id:'echo bow',name:'Echo Bow',tag:'Bow',world:'omega',desc:'Afterimage volley.',price:230000,color:'#e9d5ff',damage:300,cooldown:0.13,multishot:3,ability:'afterimage'}),
+  BOW({id:'fatebow',name:'Fate Crit Bow',tag:'Bow',world:'omega',desc:'Destined crits.',price:240000,color:'#ddd6fe',damage:470,cooldown:0.13,ability:'crit'}),
+  BOW({id:'omegabow',name:'Omega Crown',tag:'Mythic',world:'omega',desc:'The final shot.',price:260000,color:'#faf5ff',damage:500,cooldown:0.12,pierce:5,multishot:3,ability:'void'}),
+  // Story-only toys (never sold / never unlock in normal)
+  WPN({id:'story_stick',name:'Story Stick',tag:'Story',world:'story',desc:'Story-only starter.',price:999999,color:'#a3e635',damage:22,range:80,cooldown:0.35,storyOnly:true}),
+  BOW({id:'story_oak',name:'Story Oak Bow',tag:'Story',world:'story',desc:'Story-only bow.',price:999999,color:'#a3784a',damage:40,cooldown:0.4,storyOnly:true}),
+  BOW({id:'story_captain',name:'Captain`s Gift',tag:'Story',world:'story',desc:'Story-only captain bow.',price:999999,color:'#38bdf8',damage:55,cooldown:0.36,pierce:1,storyOnly:true}),
+  WPN({id:'story_relic',name:'Story Relic Blade',tag:'Story',world:'story',desc:'Story-only relic.',price:999999,color:'#fbbf24',damage:70,range:110,cooldown:0.28,ability:'nova',storyOnly:true})
+];
+WEAPONS.forEach(w=>{ if(w.id.includes(' ')) w.id=w.id.replace(/\s+/g,''); });
+const _sb=WEAPONS.find(w=>w.name&&w.name.includes('Sultan')); if(_sb){_sb.id='sultanbow'; _sb.name="Sultan's Bow"}
+const _cg=WEAPONS.find(w=>w.id==='story_captain'||(w.name&&w.name.includes('Captain'))); if(_cg){_cg.id='story_captain'; _cg.name="Captain's Gift"}
+
+const ARMORS = [
+  ARM({id:'leaf',name:'Leaf Wrap',tag:'Starter',desc:'Better than nothing.',price:0,color:'#86efac',hp:0}),
+  ARM({id:'bark',name:'Bark Plate',tag:'Wood',desc:'Extra durability.',price:75,color:'#a3784a',hp:35,defense:0.08}),
+  ARM({id:'iron',name:'Iron Shell',tag:'Heavy',desc:'High defense, slower.',price:160,color:'#94a3b8',hp:55,defense:0.18,speed:-25}),
+  ARM({id:'spirit',name:'Spirit Veil',tag:'Dodge',desc:'Phase past hits.',price:220,color:'#c4b5fd',hp:25,defense:0.06,speed:20,dodge:0.18}),
+  ARM({id:'dragon',name:'Dragon Scale',tag:'Thorns',desc:'HP + reflect.',price:340,color:'#f97316',hp:80,defense:0.14,thorns:12,dodge:0.05}),
+  // Abyss 5 already existed as extra set — keep coral..oblivion as abyss-tagged extras beyond original 5? User had 10 abyss armors before. Keep world tags.
+  ARM({id:'coral',name:'Coral Mail',tag:'Reef',world:'abyss',desc:'Balanced coral plate.',price:400,color:'#fb7185',hp:70,defense:0.12,speed:8,thorns:4,dodge:0.04}),
+  ARM({id:'magma',name:'Magma Carapace',tag:'Fire',world:'abyss',desc:'Molten thorns.',price:480,color:'#f97316',hp:90,defense:0.16,speed:-10,thorns:18}),
+  ARM({id:'frostguard',name:'Frostguard',tag:'Ice',world:'abyss',desc:'Icy poise.',price:560,color:'#7dd3fc',hp:95,defense:0.2,speed:-5,dodge:0.06}),
+  ARM({id:'windweave',name:'Windweave Cloak',tag:'Gale',world:'abyss',desc:'Speed & dodge.',price:640,color:'#86efac',hp:55,defense:0.08,speed:45,dodge:0.24}),
+  ARM({id:'shadowcloak',name:'Shadow Cloak',tag:'Shade',world:'abyss',desc:'Hard to pin.',price:720,color:'#818cf8',hp:65,defense:0.1,speed:30,dodge:0.28,regen:1}),
+  // Actually user wanted 5 armor PER new world. Abyss already had armors. For the 5 NEW worlds:
+  // Ember 5
+  ARM({id:'embermail',name:'Ember Mail',tag:'Ash',world:'ember',desc:'Heat-tempered plate.',price:1500,color:'#fb923c',hp:110,defense:0.18,thorns:16,regen:1}),
+  ARM({id:'cindercloak',name:'Cinder Cloak',tag:'Speed',world:'ember',desc:'Ashen speed weave.',price:1650,color:'#fdba74',hp:80,defense:0.1,speed:35,dodge:0.16}),
+  ARM({id:'lavashell',name:'Lava Shell',tag:'Tank',world:'ember',desc:'Molten fortress.',price:1800,color:'#ea580c',hp:160,defense:0.26,speed:-35,thorns:22}),
+  ARM({id:'sparkveil',name:'Spark Veil',tag:'Dodge',world:'ember',desc:'Flickering sparks.',price:1950,color:'#fbbf24',hp:90,defense:0.12,speed:25,dodge:0.22,regen:2}),
+  ARM({id:'solarplate',name:'Solar Plate',tag:'Mythic',world:'ember',desc:'Sunforged endplate.',price:2200,color:'#f59e0b',hp:150,defense:0.24,speed:10,thorns:18,dodge:0.1,regen:3}),
+  // Frost 5
+  ARM({id:'rimewrap',name:'Rime Wrap',tag:'Ice',world:'frost',desc:'Chilled padding.',price:2400,color:'#bae6fd',hp:120,defense:0.2,speed:5,dodge:0.08}),
+  ARM({id:'glacierplate',name:'Glacier Plate',tag:'Tank',world:'frost',desc:'Iceberg armor.',price:2600,color:'#7dd3fc',hp:180,defense:0.3,speed:-40,thorns:10}),
+  ARM({id:'snowcloak',name:'Snowcloak',tag:'Dodge',world:'frost',desc:'Blizzard step.',price:2800,color:'#e0f2fe',hp:95,defense:0.12,speed:40,dodge:0.26,regen:2}),
+  ARM({id:'crystalmail',name:'Crystal Mail',tag:'Balance',world:'frost',desc:'Faceted defense.',price:3000,color:'#67e8f9',hp:140,defense:0.22,speed:15,dodge:0.12,regen:2}),
+  ARM({id:'everplate',name:'Everfrost Plate',tag:'Mythic',world:'frost',desc:'Unmelting aegis.',price:3300,color:'#c4b5fd',hp:170,defense:0.28,speed:0,thorns:16,dodge:0.1,regen:4}),
+  // Storm 5
+  ARM({id:'staticmail',name:'Static Mail',tag:'Shock',world:'storm',desc:'Charged plating.',price:3500,color:'#fde047',hp:130,defense:0.2,speed:15,thorns:14,regen:2}),
+  ARM({id:'stormcloak',name:'Stormcloak',tag:'Speed',world:'storm',desc:'Ride the gale.',price:3750,color:'#fef08a',hp:100,defense:0.12,speed:50,dodge:0.24}),
+  ARM({id:'thunderplate',name:'Thunder Plate',tag:'Tank',world:'storm',desc:'Bolt-hardened bulk.',price:4000,color:'#eab308',hp:200,defense:0.32,speed:-45,thorns:20}),
+  ARM({id:'ionveil',name:'Ion Veil',tag:'Dodge',world:'storm',desc:'Phase through arcs.',price:4250,color:'#a3e635',hp:110,defense:0.14,speed:30,dodge:0.28,regen:3}),
+  ARM({id:'skyforge',name:'Skyforge Aegis',tag:'Mythic',world:'storm',desc:'Peak stormguard.',price:4600,color:'#fefce8',hp:180,defense:0.26,speed:20,thorns:18,dodge:0.14,regen:4}),
+  // Verdant 5
+  ARM({id:'leafmail',name:'Living Leafmail',tag:'Nature',world:'verdant',desc:'Regenerating foliage.',price:4800,color:'#a3e635',hp:140,defense:0.18,speed:20,regen:5,dodge:0.1}),
+  ARM({id:'barkiron',name:'Ironbark Shell',tag:'Tank',world:'verdant',desc:'Petrified trunk.',price:5100,color:'#65a30d',hp:210,defense:0.34,speed:-40,thorns:24}),
+  ARM({id:'sporecloak',name:'Spore Cloak',tag:'Dodge',world:'verdant',desc:'Cloudstep spores.',price:5400,color:'#84cc16',hp:115,defense:0.14,speed:35,dodge:0.3,regen:3}),
+  ARM({id:'vineguard',name:'Vineguard',tag:'Thorns',world:'verdant',desc:'Lashing vines.',price:5700,color:'#4d7c0f',hp:160,defense:0.22,speed:10,thorns:28,regen:3}),
+  ARM({id:'worldmail',name:'Worldroot Mail',tag:'Mythic',world:'verdant',desc:'Ancient living armor.',price:6100,color:'#14532d',hp:200,defense:0.28,speed:15,thorns:22,dodge:0.12,regen:6}),
+  // Celestial 5
+  ARM({id:'stardustmail',name:'Stardust Mail',tag:'Star',world:'celestial',desc:'Constellation weave.',price:6500,color:'#fde68a',hp:170,defense:0.22,speed:25,dodge:0.16,regen:4}),
+  ARM({id:'nebula cloak',name:'Nebula Mantle',tag:'Cosmic',world:'celestial',desc:'Drifting starfog.',price:6900,color:'#c4b5fd',hp:140,defense:0.16,speed:45,dodge:0.32,regen:4}),
+  ARM({id:'cometplate',name:'Comet Plate',tag:'Tank',world:'celestial',desc:'Meteoric bulk.',price:7300,color:'#a78bfa',hp:240,defense:0.36,speed:-30,thorns:26,regen:3}),
+  ARM({id:'voidmail',name:'Voidwoven Mail',tag:'Void',world:'celestial',desc:'Reality-bent shell.',price:7700,color:'#6366f1',hp:190,defense:0.28,speed:20,thorns:20,dodge:0.18,regen:5}),
+  ARM({id:'creationaegis',name:'Creation Aegis',tag:'Mythic',world:'celestial',desc:'The last armor.',price:8500,color:'#fbbf24',hp:260,defense:0.38,speed:15,thorns:30,dodge:0.15,regen:7}),
+  // Shadowfen 5
+  ARM({id:'marshwrap',name:'Marsh Wrap',tag:'Fen',world:'shadowfen',desc:'Damp ranger padding.',price:9000,color:'#64748b',hp:180,defense:0.2,speed:25,dodge:0.14,regen:3}),
+  ARM({id:'reedmail',name:'Reed Mail',tag:'Balance',world:'shadowfen',desc:'Flexible reed plates.',price:9500,color:'#94a3b8',hp:200,defense:0.24,speed:15,thorns:12,regen:3}),
+  ARM({id:'fogcloak',name:'Fogcloak',tag:'Dodge',world:'shadowfen',desc:'Vanish in mist.',price:10000,color:'#475569',hp:160,defense:0.16,speed:50,dodge:0.34,regen:4}),
+  ARM({id:'bogplate',name:'Bog Plate',tag:'Tank',world:'shadowfen',desc:'Heavy fen iron.',price:10500,color:'#334155',hp:280,defense:0.36,speed:-35,thorns:24,regen:2}),
+  ARM({id:'nightfen',name:'Nightfen Aegis',tag:'Mythic',world:'shadowfen',desc:'Archer-king armor.',price:11200,color:'#0f172a',hp:240,defense:0.3,speed:20,thorns:20,dodge:0.18,regen:5}),
+  // Crystal 5
+  ARM({id:'quartzmail',name:'Quartz Mail',tag:'Crystal',world:'crystal',desc:'Faceted light plate.',price:11800,color:'#a5f3fc',hp:210,defense:0.24,speed:20,dodge:0.16,regen:4}),
+  ARM({id:'prismcloak',name:'Prism Cloak',tag:'Dodge',world:'crystal',desc:'Refracts attacks.',price:12400,color:'#67e8f9',hp:175,defense:0.18,speed:45,dodge:0.36,regen:4}),
+  ARM({id:'geodeplate',name:'Geode Plate',tag:'Tank',world:'crystal',desc:'Hollow-stone bulk.',price:13000,color:'#22d3ee',hp:300,defense:0.38,speed:-30,thorns:26,regen:3}),
+  ARM({id:'sapphireguard',name:'Sapphire Guard',tag:'Ice',world:'crystal',desc:'Chilled crystal shell.',price:13600,color:'#0891b2',hp:230,defense:0.28,speed:10,thorns:16,dodge:0.14,regen:5}),
+  ARM({id:'crowncrystalarm',name:'Crown Crystal Mail',tag:'Mythic',world:'crystal',desc:'Royal refractor.',price:14500,color:'#e0f2fe',hp:270,defense:0.32,speed:25,thorns:22,dodge:0.2,regen:6}),
+  // Bone 5
+  ARM({id:'bonemail',name:'Bone Mail',tag:'Bone',world:'boneisles',desc:'Rattling bone weave.',price:15200,color:'#e7e5e4',hp:220,defense:0.26,speed:15,thorns:18,regen:4}),
+  ARM({id:'skullhelm',name:'Skull Mantle',tag:'Dodge',world:'boneisles',desc:'Grinning dodge cape.',price:16000,color:'#d6d3d1',hp:185,defense:0.18,speed:40,dodge:0.34,regen:4}),
+  ARM({id:'ribplate',name:'Ribcage Plate',tag:'Tank',world:'boneisles',desc:'Cage of the dead.',price:16800,color:'#a8a29e',hp:320,defense:0.4,speed:-40,thorns:30,regen:3}),
+  ARM({id:'marrowguard',name:'Marrow Guard',tag:'Regen',world:'boneisles',desc:'Living marrow knit.',price:17600,color:'#fca5a5',hp:250,defense:0.28,speed:15,thorns:20,dodge:0.14,regen:7}),
+  ARM({id:'lichplate',name:'Lichbone Aegis',tag:'Mythic',world:'boneisles',desc:'Undying warplate.',price:18800,color:'#fafaf9',hp:290,defense:0.34,speed:20,thorns:28,dodge:0.18,regen:6}),
+  // Mirage 5
+  ARM({id:'sandwrap',name:'Sandwrap',tag:'Dune',world:'mirage',desc:'Hot wind padding.',price:19800,color:'#fde68a',hp:230,defense:0.24,speed:30,dodge:0.18,regen:4}),
+  ARM({id:'miragecloak',name:'Mirage Cloak',tag:'Dodge',world:'mirage',desc:'Hard to target.',price:20800,color:'#fbbf24',hp:190,defense:0.18,speed:55,dodge:0.38,regen:5}),
+  ARM({id:'duneplate',name:'Duneplate',tag:'Tank',world:'mirage',desc:'Sunbaked fortress.',price:21800,color:'#d97706',hp:340,defense:0.4,speed:-35,thorns:28,regen:3}),
+  ARM({id:'glassmail',name:'Glassfire Mail',tag:'Thorns',world:'mirage',desc:'Shattering thorns.',price:22800,color:'#fb923c',hp:260,defense:0.28,speed:20,thorns:34,dodge:0.16,regen:5}),
+  ARM({id:'sultanmail',name:'Sultan Mail',tag:'Mythic',world:'mirage',desc:'Desert royalty.',price:24200,color:'#fef3c7',hp:300,defense:0.34,speed:25,thorns:26,dodge:0.22,regen:7}),
+  // Nether 5
+  ARM({id:'ashenmail',name:'Ashen Royal Mail',tag:'Nether',world:'nether',desc:'Throne-forged ash.',price:26000,color:'#fb7185',hp:280,defense:0.3,speed:20,thorns:24,regen:6}),
+  ARM({id:'bloodcloak',name:'Bloodcloak',tag:'Dodge',world:'nether',desc:'Crimson phase silk.',price:27500,color:'#f43f5e',hp:220,defense:0.2,speed:50,dodge:0.4,regen:6}),
+  ARM({id:'ruinplate',name:'Ruin Plate',tag:'Tank',world:'nether',desc:'Unbreakable ruin.',price:29000,color:'#be123c',hp:380,defense:0.42,speed:-30,thorns:36,regen:4}),
+  ARM({id:'voidregalia',name:'Void Regalia',tag:'Void',world:'nether',desc:'Royal voidweave.',price:31000,color:'#6d28d9',hp:310,defense:0.34,speed:25,thorns:30,dodge:0.22,regen:7}),
+  ARM({id:'crownmail',name:'Crown of Nether',tag:'Mythic',world:'nether',desc:'The final armor.',price:34000,color:'#fff1f2',hp:360,defense:0.42,speed:20,thorns:40,dodge:0.2,regen:9}),
+  ARM({id:'skyvest',name:'Skyvest',tag:'Armor',world:'aether',desc:'Light cloud weave.',price:36000,color:'#bae6fd',hp:380,defense:0.38,speed:22,dodge:0.18,regen:8}),
+  ARM({id:'cirrus',name:'Cirrus Mail',tag:'Armor',world:'aether',desc:'Wind-step plate.',price:39000,color:'#7dd3fc',hp:400,defense:0.4,speed:24,dodge:0.2,regen:8}),
+  ARM({id:'nimbusmail',name:'Nimbus Plate',tag:'Armor',world:'aether',desc:'Stormguard shell.',price:42000,color:'#38bdf8',hp:420,defense:0.42,speed:22,thorns:30,regen:9}),
+  ARM({id:'aegissky',name:'Aether Aegis',tag:'Armor',world:'aether',desc:'Floating bastion.',price:45000,color:'#0ea5e9',hp:440,defense:0.44,speed:23,dodge:0.22,regen:9}),
+  ARM({id:'spireplate',name:'Spire Crown Plate',tag:'Mythic',world:'aether',desc:'Mythic sky mail.',price:50000,color:'#e0f2fe',hp:480,defense:0.46,speed:25,thorns:35,dodge:0.24,regen:10}),
+  ARM({id:'tideplate',name:'Tide Plate',tag:'Armor',world:'tidal',desc:'Salted scales.',price:52000,color:'#38bdf8',hp:500,defense:0.44,speed:20,regen:10}),
+  ARM({id:'coralmail',name:'Coral Mail',tag:'Armor',world:'tidal',desc:'Reef thorns.',price:56000,color:'#fb7185',hp:520,defense:0.45,speed:21,thorns:40,regen:10}),
+  ARM({id:'abyssscale',name:'Abyss Scale',tag:'Armor',world:'tidal',desc:'Deep pressure.',price:60000,color:'#6366f1',hp:540,defense:0.47,speed:20,dodge:0.18,regen:11}),
+  ARM({id:'pearlaegis',name:'Pearl Aegis',tag:'Armor',world:'tidal',desc:'Luminous shell.',price:64000,color:'#e0f2fe',hp:560,defense:0.48,speed:22,dodge:0.2,regen:11}),
+  ARM({id:'leviplate',name:'Leviathan Plate',tag:'Mythic',world:'tidal',desc:'Ocean mythic mail.',price:70000,color:'#67e8f9',hp:600,defense:0.5,speed:22,thorns:45,dodge:0.22,regen:12}),
+  ARM({id:'sporehide',name:'Spore Hide',tag:'Armor',world:'blight',desc:'Toxic leather.',price:74000,color:'#a3e635',hp:620,defense:0.48,speed:21,regen:12}),
+  ARM({id:'chitinmail',name:'Chitin Mail',tag:'Armor',world:'blight',desc:'Bug carapace.',price:80000,color:'#84cc16',hp:650,defense:0.5,speed:20,thorns:50,regen:12}),
+  ARM({id:'plategreen',name:'Plague Plate',tag:'Armor',world:'blight',desc:'Virulent steel.',price:86000,color:'#65a30d',hp:680,defense:0.52,speed:21,dodge:0.2,regen:13}),
+  ARM({id:'hiveguard',name:'Hive Guard',tag:'Armor',world:'blight',desc:'Swarm shell.',price:92000,color:'#4d7c0f',hp:710,defense:0.53,speed:22,thorns:55,regen:13}),
+  ARM({id:'broodmail',name:'Broodmother Mail',tag:'Mythic',world:'blight',desc:'Hive mythic.',price:100000,color:'#ecfccb',hp:760,defense:0.55,speed:23,thorns:60,dodge:0.24,regen:14}),
+  ARM({id:'slagmail',name:'Slag Mail',tag:'Armor',world:'forge',desc:'Molten links.',price:108000,color:'#fb923c',hp:780,defense:0.54,speed:20,thorns:50,regen:14}),
+  ARM({id:'anvilplate',name:'Anvil Plate',tag:'Armor',world:'forge',desc:'Heavy forge steel.',price:116000,color:'#f97316',hp:820,defense:0.56,speed:18,thorns:55,regen:14}),
+  ARM({id:'cindermail',name:'Cinder Mail',tag:'Armor',world:'forge',desc:'Burning weave.',price:124000,color:'#ea580c',hp:850,defense:0.57,speed:21,dodge:0.2,regen:15}),
+  ARM({id:'crucibleaegis',name:'Crucible Aegis',tag:'Armor',world:'forge',desc:'Heat bastion.',price:132000,color:'#f59e0b',hp:890,defense:0.58,speed:20,thorns:65,regen:15}),
+  ARM({id:'godforgeplate',name:'Godforge Plate',tag:'Mythic',world:'forge',desc:'Forge mythic.',price:145000,color:'#fff7ed',hp:950,defense:0.6,speed:22,thorns:70,dodge:0.25,regen:16}),
+  ARM({id:'nullmail',name:'Null Mail',tag:'Armor',world:'omega',desc:'Reality weave.',price:160000,color:'#e879f9',hp:1000,defense:0.6,speed:24,dodge:0.26,regen:16}),
+  ARM({id:'fractalplate',name:'Fractal Plate',tag:'Armor',world:'omega',desc:'Shifting facets.',price:180000,color:'#d946ef',hp:1080,defense:0.62,speed:25,thorns:75,regen:17}),
+  ARM({id:'chronoaegis',name:'Chrono Aegis',tag:'Armor',world:'omega',desc:'Time-locked shell.',price:200000,color:'#c026d3',hp:1160,defense:0.64,speed:26,dodge:0.28,regen:18}),
+  ARM({id:'singmail',name:'Singularity Mail',tag:'Armor',world:'omega',desc:'Event horizon.',price:220000,color:'#a21caf',hp:1240,defense:0.66,speed:26,thorns:80,regen:18}),
+  ARM({id:'omegacrown',name:'Omega Crown Mail',tag:'Mythic',world:'omega',desc:'The final armor.',price:250000,color:'#faf5ff',hp:1400,defense:0.7,speed:28,thorns:90,dodge:0.3,regen:20})
+];
+ARMORS.find(a=>a.name==='Nebula Mantle').id='nebulamantle';
+
+const ABILITY_DESC={
+  firetrail:'On attack: leave a fire patch that burns enemies over time.',
+  frost:'On hit: slow the target (~55% move speed for a short time).',
+  lightning:'On hit: 45% chance to chain lightning to up to 3 nearby foes (65% dmg).',
+  lifesteal:'On kill: heal HP (more on strong lifesteal weapons).',
+  nova:'On hit: chance to unleash an AoE nova around you (~150 radius).',
+  multihit:'After attacking: automatically swing 3 extra times at reduced delay.',
+  poison:'On hit: apply poison DoT (~28 dmg/sec).',
+  crit:'On hit: high crit chance (~28%+, +forge) for ~2.4× damage.',
+  beam:'On attack: also fire a piercing beam line (1.45× weapon damage).',
+  bleed:'On hit: add bleed stacks (DoT scales with stacks).',
+  aura:'While equipped: pulse ~40% weapon damage to foes within 90 every 0.22s.',
+  afterimage:'On attack: spawn 2–3 delayed ghost swings at the same aim.',
+  starfall:'On hit: drop a star on the target for ~75% weapon damage.',
+  slam:'On attack: smash nearby foes in ~155 radius for ~95% weapon damage.',
+  void:'On attack: pull foes in ~210, deal light damage; execute enemies under 30% HP.',
+  splash:'On hit: splash ~35% damage to enemies within 70 of the target.',
+  stun:'On hit: stun target briefly (~0.9s) and slow them.',
+  explode:'On kill: blast nearby foes for ~55% weapon damage.',
+  rift:'On attack: dash forward a short distance along your aim.',
+  chronos:'On attack: freeze-slow nearby enemies for ~1.1–1.4s.'
+};
+function describeAbility(id){return ABILITY_DESC[id]||''}
+function describeWeapon(w){
+  const bits=[];
+  if(w.kind==='bow'){
+    bits.push(`Bow · ${w.damage} dmg · ${w.cooldown}s cooldown · range ${w.range||320}`);
+    if(w.pierce) bits.push(`Pierce ${w.pierce} enemy(ies)`);
+    if((w.multishot||1)>1) bits.push(`Fires ${w.multishot} arrows per shot`);
+  } else {
+    bits.push(`Melee · ${w.damage} dmg · ${w.cooldown}s cooldown · range ${w.range} · arc ${(w.arc||1.2).toFixed(2)}`);
+    if(w.knockback) bits.push(`Knockback ${w.knockback}`);
+  }
+  if(w.ability) bits.push(describeAbility(w.ability));
+  else bits.push('No special ability.');
+  if(w.storyOnly) bits.push('Story-only — does nothing in normal mode.');
+  return bits.join(' ');
+}
+function describeArmor(a){
+  const bits=[`+${a.hp} max HP`, `${Math.round((a.defense||0)*100)}% damage reduction`];
+  if(a.speed) bits.push(`${a.speed>0?'+':''}${a.speed} move speed`);
+  if(a.thorns) bits.push(`${a.thorns} thorns (reflect on contact)`);
+  if(a.dodge) bits.push(`${Math.round(a.dodge*100)}% dodge chance`);
+  if(a.regen) bits.push(`${a.regen} HP/sec regen`);
+  return bits.join(' · ')+'.';
+}
+function describeClass(c){
+  const bits=[];
+  if(c.damage!==1) bits.push(`${c.damage}× weapon damage`);
+  if(c.hp) bits.push(`${c.hp>0?'+':''}${c.hp} max HP`);
+  if(c.defense) bits.push(`+${Math.round(c.defense*100)}% damage reduction`);
+  if(c.speed) bits.push(`${c.speed>0?'+':''}${c.speed} move speed`);
+  if(c.cooldown!==1) bits.push(`${c.cooldown}× attack cooldown (lower=faster)`);
+  if(c.range!==1) bits.push(`${c.range}× attack range`);
+  if(c.dodge) bits.push(`${Math.round(c.dodge*100)}% dodge`);
+  if(c.thorns) bits.push(`+${c.thorns} thorns`);
+  if(c.lifesteal) bits.push(`${Math.round(c.lifesteal*100)}% class lifesteal on hits`);
+  if(c.crit) bits.push(`+${Math.round(c.crit*100)}% crit chance`);
+  bits.push(`Power Rank ${c.rank} (⚡${c.power})`);
+  if(c.cost) bits.push(`Unlock cost 🪙 ${c.cost}`);
+  else bits.push('Free starter class');
+  return bits.join(' · ')+'.';
+}
+function describeWorld(w){
+  const bits=[
+    `Enemy HP ×${w.hpMul}`,
+    `Enemy damage ×${w.dmgMul}`,
+    `Coin drops ×${w.coinMul}`,
+    `Enemy speed ×${w.speedMul}`
+  ];
+  if(w.bows) bits.push('Bows can be equipped here');
+  else bits.push('Melee-only (bows unequip)');
+  if(w.cost) bits.push(`Unlock 🪙 ${w.cost}`);
+  else bits.push('Free starter map');
+  return bits.join(' · ')+'.';
+}
+WEAPONS.forEach(w=>{w.desc=describeWeapon(w)});
+ARMORS.forEach(a=>{a.desc=describeArmor(a)});
+CLASSES.forEach(c=>{c.desc=describeClass(c)});
+WORLDS.forEach(w=>{w.desc=describeWorld(w)});
+
+// World enemy debut tables
+const WORLD_ENEMIES = {
+  graveyard:[
+    {type:'archer',wave:6,label:'Bone Archers'},
+    {type:'bloater',wave:9,label:'Plague Bloaters'},
+    {type:'stalker',wave:12,label:'Shadow Stalkers'},
+    {type:'golem',wave:15,label:'Crypt Golems'},
+    {type:'warden',wave:18,label:'Abyssal Wardens'}
+  ],
+  abyss:[
+    {type:'ashfiend',wave:3,label:'Ash Fiends'},
+    {type:'cryospawn',wave:5,label:'Cryospawns'},
+    {type:'scrapling',wave:7,label:'Scraplings'},
+    {type:'hexwraith',wave:9,label:'Hex Wraiths'},
+    {type:'fungoid',wave:11,label:'Fungoids'},
+    {type:'razortusk',wave:13,label:'Razortusks'},
+    {type:'clockwork',wave:15,label:'Clockwork'},
+    {type:'bloodooze',wave:17,label:'Blood Oozes'},
+    {type:'stormbrute',wave:20,label:'Storm Brutes'},
+    {type:'voidemperor',wave:24,label:'Void Emperor'}
+  ],
+  ember:[
+    {type:'cinderbat',wave:3,label:'Cinder Bats',ai:'ashfiend',color:'#fb923c'},
+    {type:'magmagolem',wave:6,label:'Magma Golems',ai:'golem',color:'#ea580c'},
+    {type:'asharcher',wave:9,label:'Ash Archers',ai:'archer',color:'#fdba74'},
+    {type:'lavabloater',wave:12,label:'Lava Bloaters',ai:'bloater',color:'#dc2626'},
+    {type:'phoenixspawn',wave:16,label:'Phoenix Spawn',ai:'razortusk',color:'#fb7185'},
+    {type:'infernal',wave:20,label:'Infernal Lords',ai:'voidemperor',color:'#f59e0b'}
+  ],
+  frost:[
+    {type:'iceimp',wave:3,label:'Ice Imps',ai:'scrapling',color:'#bae6fd'},
+    {type:'frostwraith',wave:6,label:'Frost Wraiths',ai:'hexwraith',color:'#7dd3fc'},
+    {type:'glacierbeast',wave:9,label:'Glacier Beasts',ai:'golem',color:'#38bdf8'},
+    {type:'hailspitter',wave:12,label:'Hail Spitters',ai:'archer',color:'#e0f2fe'},
+    {type:'frozenking',wave:16,label:'Frozen Kings',ai:'stormbrute',color:'#818cf8'},
+    {type:'absolute',wave:21,label:'Absolute Zero',ai:'voidemperor',color:'#c4b5fd'}
+  ],
+  storm:[
+    {type:'sparkmite',wave:3,label:'Spark Mites',ai:'scrapling',color:'#fde047'},
+    {type:'voltstalker',wave:6,label:'Volt Stalkers',ai:'stalker',color:'#facc15'},
+    {type:'thunderogre',wave:9,label:'Thunder Ogros',ai:'golem',color:'#eab308'},
+    {type:'cloudburst',wave:12,label:'Cloudbursts',ai:'clockwork',color:'#fbbf24'},
+    {type:'stormlord',wave:16,label:'Storm Lords',ai:'stormbrute',color:'#fef08a'},
+    {type:'skytyrant',wave:21,label:'Sky Tyrants',ai:'voidemperor',color:'#fefce8'}
+  ],
+  verdant:[
+    {type:'sporeling',wave:3,label:'Sporelings',ai:'scrapling',color:'#a3e635'},
+    {type:'vinefiend',wave:6,label:'Vine Fiends',ai:'ashfiend',color:'#84cc16'},
+    {type:'rotbloater',wave:9,label:'Rot Bloaters',ai:'bloater',color:'#65a30d'},
+    {type:'fungalmage',wave:12,label:'Fungal Mages',ai:'hexwraith',color:'#4d7c0f'},
+    {type:'thornbeast',wave:16,label:'Thorn Beasts',ai:'razortusk',color:'#166534'},
+    {type:'worldhorror',wave:21,label:'World Horrors',ai:'voidemperor',color:'#14532d'}
+  ],
+  celestial:[
+    {type:'stardrift',wave:3,label:'Stardrifts',ai:'scrapling',color:'#fde68a'},
+    {type:'nebulawraith',wave:6,label:'Nebula Wraiths',ai:'hexwraith',color:'#c4b5fd'},
+    {type:'cometgolem',wave:9,label:'Comet Golems',ai:'golem',color:'#a78bfa'},
+    {type:'pulsar',wave:12,label:'Pulsars',ai:'clockwork',color:'#818cf8'},
+    {type:'eclipsespawn',wave:16,label:'Eclipse Spawn',ai:'stormbrute',color:'#6366f1'},
+    {type:'creator',wave:22,label:'The Creator',ai:'voidemperor',color:'#fbbf24'}
+  ],
+  shadowfen:[
+    {type:'mistsnipers',wave:3,label:'Mist Snipers',ai:'archer',color:'#94a3b8'},
+    {type:'bogrunners',wave:6,label:'Bog Runners',ai:'scrapling',color:'#64748b'},
+    {type:'fenwraith',wave:9,label:'Fen Wraiths',ai:'hexwraith',color:'#475569'},
+    {type:'reedgolem',wave:12,label:'Reed Golems',ai:'golem',color:'#334155'},
+    {type:'marshlord',wave:16,label:'Marsh Lords',ai:'stormbrute',color:'#1e293b'},
+    {type:'nightking',wave:22,label:'Night King',ai:'voidemperor',color:'#0f172a'}
+  ],
+  crystal:[
+    {type:'shardling',wave:3,label:'Shardlings',ai:'scrapling',color:'#a5f3fc'},
+    {type:'prismarcher',wave:6,label:'Prism Archers',ai:'archer',color:'#67e8f9'},
+    {type:'geodebeast',wave:9,label:'Geode Beasts',ai:'golem',color:'#22d3ee'},
+    {type:'crystalwraith',wave:12,label:'Crystal Wraiths',ai:'hexwraith',color:'#a78bfa'},
+    {type:'diamondbrute',wave:16,label:'Diamond Brutes',ai:'stormbrute',color:'#e0f2fe'},
+    {type:'prismlord',wave:22,label:'Prism Lord',ai:'voidemperor',color:'#f0abfc'}
+  ],
+  boneisles:[
+    {type:'bonerat',wave:3,label:'Bone Rats',ai:'scrapling',color:'#e7e5e4'},
+    {type:'skullarcher',wave:6,label:'Skull Archers',ai:'archer',color:'#d6d3d1'},
+    {type:'ribgoolem',wave:9,label:'Rib Golems',ai:'golem',color:'#a8a29e'},
+    {type:'marrowooze',wave:12,label:'Marrow Oozes',ai:'bloater',color:'#fca5a5'},
+    {type:'lichspawn',wave:16,label:'Lich Spawn',ai:'stormbrute',color:'#e9d5ff'},
+    {type:'deathlord',wave:22,label:'Death Lord',ai:'voidemperor',color:'#fafaf9'}
+  ],
+  mirage:[
+    {type:'sandmite',wave:3,label:'Sand Mites',ai:'scrapling',color:'#fde68a'},
+    {type:'dunesniper',wave:6,label:'Dune Snipers',ai:'archer',color:'#fbbf24'},
+    {type:'heatfiend',wave:9,label:'Heat Fiends',ai:'ashfiend',color:'#f59e0b'},
+    {type:'miragewraith',wave:12,label:'Mirage Wraiths',ai:'hexwraith',color:'#fdba74'},
+    {type:'glassgolem',wave:16,label:'Glass Golems',ai:'golem',color:'#fb923c'},
+    {type:'sultan',wave:22,label:'Sand Sultan',ai:'voidemperor',color:'#fef3c7'}
+  ],
+  nether:[
+    {type:'ashimp',wave:3,label:'Ash Imps',ai:'scrapling',color:'#fb7185'},
+    {type:'bloodsniper',wave:6,label:'Blood Snipers',ai:'archer',color:'#f43f5e'},
+    {type:'ruinbrute',wave:9,label:'Ruin Brutes',ai:'golem',color:'#be123c'},
+    {type:'hellwraith',wave:12,label:'Hell Wraiths',ai:'hexwraith',color:'#9f1239'},
+    {type:'crownspawn',wave:16,label:'Crown Spawn',ai:'stormbrute',color:'#a78bfa'},
+    {type:'netherking',wave:22,label:'Nether King',ai:'voidemperor',color:'#fff1f2'}
+  ],
+  aether:[
+    {type:'cloudmite',wave:3,label:'Cloud Mites',ai:'scrapling',color:'#bae6fd'},
+    {type:'galearcher',wave:6,label:'Gale Archers',ai:'archer',color:'#7dd3fc'},
+    {type:'skygolem',wave:9,label:'Sky Golems',ai:'golem',color:'#38bdf8'},
+    {type:'nimbuswraith',wave:12,label:'Nimbus Wraiths',ai:'hexwraith',color:'#0ea5e9'},
+    {type:'spirelord',wave:16,label:'Spire Lords',ai:'stormbrute',color:'#e0f2fe'},
+    {type:'aetherking',wave:22,label:'Aether King',ai:'voidemperor',color:'#fff'}
+  ],
+  tidal:[
+    {type:'tideling',wave:3,label:'Tide Lings',ai:'scrapling',color:'#38bdf8'},
+    {type:'reefsniper',wave:6,label:'Reef Snipers',ai:'archer',color:'#22d3ee'},
+    {type:'coralbrute',wave:9,label:'Coral Brutes',ai:'golem',color:'#fb7185'},
+    {type:'sirenwraith',wave:12,label:'Siren Wraiths',ai:'hexwraith',color:'#f9a8d4'},
+    {type:'whirlbeast',wave:16,label:'Whirl Beasts',ai:'razortusk',color:'#0ea5e9'},
+    {type:'levilord',wave:22,label:'Leviathan Lord',ai:'voidemperor',color:'#67e8f9'}
+  ],
+  blight:[
+    {type:'sporeimp',wave:3,label:'Spore Imps',ai:'scrapling',color:'#a3e635'},
+    {type:'cystarcher',wave:6,label:'Cyst Archers',ai:'archer',color:'#84cc16'},
+    {type:'hivegolem',wave:9,label:'Hive Golems',ai:'golem',color:'#65a30d'},
+    {type:'plaguewraith',wave:12,label:'Plague Wraiths',ai:'hexwraith',color:'#4d7c0f'},
+    {type:'broodbrute',wave:16,label:'Brood Brutes',ai:'stormbrute',color:'#166534'},
+    {type:'broodqueen',wave:22,label:'Brood Queen',ai:'voidemperor',color:'#ecfccb'}
+  ],
+  forge:[
+    {type:'slagmite',wave:3,label:'Slag Mites',ai:'scrapling',color:'#fb923c'},
+    {type:'emberarcher',wave:6,label:'Ember Archers',ai:'archer',color:'#f97316'},
+    {type:'anvilgolem',wave:9,label:'Anvil Golems',ai:'golem',color:'#ea580c'},
+    {type:'cinderwraith',wave:12,label:'Cinder Wraiths',ai:'hexwraith',color:'#fbbf24'},
+    {type:'cruciblelord',wave:16,label:'Crucible Lords',ai:'stormbrute',color:'#f59e0b'},
+    {type:'godforgemaster',wave:22,label:'Godforge Master',ai:'voidemperor',color:'#fff7ed'}
+  ],
+  omega:[
+    {type:'nullmite',wave:3,label:'Null Mites',ai:'scrapling',color:'#e879f9'},
+    {type:'fractalsniper',wave:6,label:'Fractal Snipers',ai:'archer',color:'#d946ef'},
+    {type:'omegagolem',wave:9,label:'Omega Golems',ai:'golem',color:'#c026d3'},
+    {type:'chronowraith',wave:12,label:'Chrono Wraiths',ai:'hexwraith',color:'#a21caf'},
+    {type:'singbrute',wave:16,label:'Singularity Brutes',ai:'stormbrute',color:'#f0abfc'},
+    {type:'omegaking',wave:22,label:'Omega King',ai:'voidemperor',color:'#faf5ff'}
+  ]
+};
+
+/* One connected story: walk → wave → walk → captain… Story gear never enters normal mode. */
+const STORY_BEATS = [
+  {id:'w1',type:'walk',title:'Leave the docks',dist:460,world:'graveyard',hint:'Walk right to the next gate'},
+  {id:'f1',type:'wave',title:'Dock Ambush',waves:2,world:'graveyard'},
+  {id:'w2',type:'walk',title:'Along the pier',dist:400,world:'graveyard'},
+  {id:'c1',type:'captain',title:'Captain Mira',npc:'Captain Mira',color:'#7dd3fc',world:'graveyard',
+    lines:['Ah, a bouncing warrior!','Waves wait beyond every gate.','Take this Story Oak Bow — story-only, just for fun.'],
+    reward:{weapon:'story_oak'}},
+  {id:'w3',type:'walk',title:'Marsh trail',dist:420,world:'shadowfen'},
+  {id:'f2',type:'wave',title:'Reed Skirmish',waves:3,world:'shadowfen'},
+  {id:'w4',type:'walk',title:'Fog bridge',dist:380,world:'shadowfen'},
+  {id:'c2',type:'captain',title:'Captain Syl',npc:'Captain Syl',color:'#94a3b8',world:'shadowfen',
+    lines:['Archers haunt these reeds.','Here — Captain`s Gift. Story gear stays in Story.'],
+    reward:{weapon:'story_captain'}},
+  {id:'w5',type:'walk',title:'Crystal ledge path',dist:440,world:'crystal'},
+  {id:'f3',type:'wave',title:'Shard Ambush',waves:3,world:'crystal'},
+  {id:'w6',type:'walk',title:'Prism walkway',dist:400,world:'crystal'},
+  {id:'c3',type:'captain',title:'Captain Ira',npc:'Captain Ira',color:'#67e8f9',world:'crystal',
+    lines:['You bounce well for a slime.','A Story Relic Blade — toys for the tale only.'],
+    reward:{weapon:'story_relic'}},
+  {id:'w7',type:'walk',title:'Bone chain road',dist:420,world:'boneisles'},
+  {id:'f4',type:'wave',title:'Jaw Guard',waves:4,world:'boneisles'},
+  {id:'w8',type:'walk',title:'Spine span',dist:400,world:'boneisles'},
+  {id:'c4',type:'captain',title:'Captain Marrow',npc:'Captain Marrow',color:'#fca5a5',world:'boneisles',
+    lines:['Bones remember every step.','Rest a moment — then walk on.'],
+    reward:{}},
+  {id:'w9',type:'walk',title:'Mirage road',dist:450,world:'mirage'},
+  {id:'f5',type:'wave',title:'Heat Wave',waves:4,world:'mirage'},
+  {id:'w10',type:'walk',title:'Oasis path',dist:380,world:'mirage'},
+  {id:'c5',type:'captain',title:'Captain Dune',npc:'Captain Dune',color:'#fbbf24',world:'mirage',
+    lines:['The crown gate lies ahead.','Your story weapons vanish outside this tale.'],
+    reward:{}},
+  {id:'w11',type:'walk',title:'Ash gate road',dist:460,world:'nether'},
+  {id:'f6',type:'wave',title:'Crown Siege',waves:5,world:'nether'},
+  {id:'w12',type:'walk',title:'Final approach',dist:400,world:'nether'},
+  {id:'c6',type:'captain',title:'Captain Crown',npc:'Captain Crown',color:'#f43f5e',world:'nether',
+    lines:['You finished the connected story!','Nothing here transfers to normal mode.','Bounce forever, little slime.'],
+    reward:{}},
+  {id:'end',type:'end',title:'Story Complete',world:'nether'}
+];
+STORY_BEATS.forEach(b=>{ if(b.lines) b.lines=b.lines.map(l=>l.replace(/Captain`s/g,"Captain's")) });
+
+// ---------- Save ----------
+function defaultSave(){
+  const bests={}; WORLDS.forEach(w=>bests[w.bestKey]=0);
+  return {coins:0,ownedWeapons:['starter'],ownedArmor:['leaf'],equippedWeapon:'starter',equippedArmor:'leaf',
+    weaponLevels:{starter:0},armorLevels:{leaf:0},unlockedWorlds:['graveyard'],unlockedClasses:['bruiser'],
+    selectedMap:'graveyard',selectedClass:'bruiser',
+    storyIndex:0,storyWeapon:'story_stick',storyArmor:'leaf',playerName:'',playerId:'',...bests};
+}
+function migrate(){
+  for(const key of ['slime_survivors_v4','slime_survivors_v3','slime_survivors_v2','slime_survivors_v1']){
+    const raw=localStorage.getItem(key); if(!raw) continue;
+    try{
+      const d=JSON.parse(raw); const s=defaultSave();
+      s.coins=d.coins||0;
+      s.ownedWeapons=d.ownedWeapons||d.owned||['starter'];
+      s.ownedArmor=d.ownedArmor||['leaf'];
+      s.equippedWeapon=d.equippedWeapon||d.equipped||'starter';
+      s.equippedArmor=d.equippedArmor||'leaf';
+      s.weaponLevels=d.weaponLevels||{}; s.armorLevels=d.armorLevels||{leaf:0};
+      s.bestGraveyard=d.bestWave||d.bestGraveyard||0;
+      s.bestAbyss=d.bestWaveAbyss||d.bestAbyss||0;
+      s.unlockedWorlds=d.unlockedWorlds||['graveyard'];
+      if(d.unlockedAbyss&&!s.unlockedWorlds.includes('abyss')) s.unlockedWorlds.push('abyss');
+      s.selectedMap=d.selectedMap||'graveyard';
+      s.selectedClass=d.selectedClass||'bruiser';
+      s.unlockedClasses=d.unlockedClasses||['bruiser'];
+      if(!s.unlockedClasses.includes('bruiser')) s.unlockedClasses.unshift('bruiser');
+      s.storyIndex=d.storyIndex||0;
+      s.storyWeapon=d.storyWeapon||'story_stick';
+      s.storyArmor=d.storyArmor||'leaf';
+      s.playerName=d.playerName||'';
+      s.playerId=d.playerId||'';
+      s.ownedWeapons=s.ownedWeapons.filter(id=>{const w=WEAPONS.find(x=>x.id===id); return w&&!w.storyOnly});
+      if(!s.ownedWeapons.includes('starter')) s.ownedWeapons.unshift('starter');
+      if(WEAPONS.find(w=>w.id===s.equippedWeapon)?.storyOnly) s.equippedWeapon='starter';
+      s.ownedWeapons.forEach(id=>{if(s.weaponLevels[id]==null)s.weaponLevels[id]=0});
+      s.ownedArmor.forEach(id=>{if(s.armorLevels[id]==null)s.armorLevels[id]=0});
+      return s;
+    }catch{}
+  }
+  return defaultSave();
+}
+function loadSave(){
+  try{
+    const raw=localStorage.getItem(LS_KEY);
+    if(!raw) return migrate();
+    const d=JSON.parse(raw); const s=defaultSave();
+    Object.assign(s,d);
+    s.ownedWeapons=d.ownedWeapons?.length?d.ownedWeapons:['starter'];
+    s.ownedArmor=d.ownedArmor?.length?d.ownedArmor:['leaf'];
+    s.unlockedWorlds=d.unlockedWorlds?.length?d.unlockedWorlds:['graveyard'];
+    s.unlockedClasses=d.unlockedClasses?.length?d.unlockedClasses:['bruiser'];
+    if(!s.unlockedClasses.includes('bruiser')) s.unlockedClasses.unshift('bruiser');
+    s.weaponLevels=d.weaponLevels||{starter:0};
+    s.armorLevels=d.armorLevels||{leaf:0};
+    s.storyIndex=d.storyIndex||0;
+    s.storyWeapon=d.storyWeapon||'story_stick';
+    s.storyArmor=d.storyArmor||'leaf';
+    s.playerName=d.playerName||'';
+    s.playerId=d.playerId||'';
+    s.ownedWeapons=s.ownedWeapons.filter(id=>{const w=WEAPONS.find(x=>x.id===id); return !w||!w.storyOnly});
+    if(!s.ownedWeapons.includes('starter')) s.ownedWeapons.unshift('starter');
+    if(WEAPONS.find(w=>w.id===s.equippedWeapon)?.storyOnly) s.equippedWeapon='starter';
+    WORLDS.forEach(w=>{if(s[w.bestKey]==null)s[w.bestKey]=0});
+    return s;
+  }catch{return defaultSave()}
+}
+
+const save=loadSave();
+let coins=save.coins;
+let ownedWeapons=new Set([...save.ownedWeapons].filter(id=>{const w=WEAPONS.find(x=>x.id===id); return !w||!w.storyOnly}));
+let ownedArmor=new Set(save.ownedArmor);
+let equippedWeapon=WEAPONS.find(w=>w.id===save.equippedWeapon)?.storyOnly?'starter':save.equippedWeapon;
+let equippedArmor=save.equippedArmor;
+let weaponLevels={...save.weaponLevels};
+let armorLevels={...save.armorLevels};
+let unlockedWorlds=new Set(save.unlockedWorlds);
+let unlockedClasses=new Set(save.unlockedClasses||['bruiser']);
+if(!unlockedClasses.has('bruiser')) unlockedClasses.add('bruiser');
+let selectedMap=unlockedWorlds.has(save.selectedMap)?save.selectedMap:'graveyard';
+let selectedClass=(CLASSES.some(c=>c.id===save.selectedClass)&&unlockedClasses.has(save.selectedClass))?save.selectedClass:'bruiser';
+let storyIndex=Math.min(save.storyIndex||0, STORY_BEATS.length-1);
+let storyWeapon=save.storyWeapon||'story_stick';
+let storyArmor=save.storyArmor||'leaf';
+let playerName=save.playerName||'';
+let playerId=save.playerId||('p_'+Math.random().toString(36).slice(2,10)+Date.now().toString(36));
+let bests={}; WORLDS.forEach(w=>bests[w.bestKey]=save[w.bestKey]||0);
+let shopWorldFilter='all', armorWorldFilter='all';
+let lbCloudUrl=DEFAULT_LB_URL;
+
+function persist(){
+  const data={coins,ownedWeapons:[...ownedWeapons].filter(id=>{const w=WEAPONS.find(x=>x.id===id); return !w||!w.storyOnly}),
+    ownedArmor:[...ownedArmor],equippedWeapon:WEAPONS.find(w=>w.id===equippedWeapon)?.storyOnly?'starter':equippedWeapon,
+    equippedArmor,weaponLevels,armorLevels,unlockedWorlds:[...unlockedWorlds],unlockedClasses:[...unlockedClasses],
+    selectedMap,selectedClass,storyIndex,storyWeapon,storyArmor,playerName,playerId,...bests};
+  localStorage.setItem(LS_KEY,JSON.stringify(data));
+}
+function world(){return WORLDS.find(w=>w.id===selectedMap)||WORLDS[0]}
+function cls(){return CLASSES.find(c=>c.id===selectedClass)||CLASSES[0]}
+function getWeaponBase(id=equippedWeapon){return WEAPONS.find(w=>w.id===id)||WEAPONS[0]}
+function getArmorBase(id=equippedArmor){return ARMORS.find(a=>a.id===id)||ARMORS[0]}
+function weaponLevel(id){return weaponLevels[id]||0}
+function armorLevel(id){return armorLevels[id]||0}
+function worldUnlocked(id){return unlockedWorlds.has(id)}
+function classUnlocked(id){return unlockedClasses.has(id)||(CLASSES.find(c=>c.id===id)?.cost||0)===0}
+function getScaledWeapon(id=equippedWeapon){
+  const b=getWeaponBase(id), lv=weaponLevel(id), c=cls();
+  return {...b,
+    kind:b.kind||'melee', pierce:b.pierce||0, multishot:b.multishot||1,
+    damage:Math.round(b.damage*(1+lv*0.14)*c.damage),
+    range:Math.round(b.range*(1+lv*0.04)*c.range),
+    cooldown:+(b.cooldown*(1-lv*0.05)*c.cooldown).toFixed(3),
+    knockback:Math.round(b.knockback*(1+lv*0.05)),
+    level:lv, critBonus:c.crit||0, classLifesteal:c.lifesteal||0
+  };
+}
+function getScaledArmor(id=equippedArmor){
+  const b=getArmorBase(id), lv=armorLevel(id), c=cls();
+  return {...b,
+    hp:Math.round(b.hp*(1+lv*0.18)+lv*8+c.hp),
+    defense:Math.min(0.6,b.defense+lv*0.03+c.defense),
+    speed:b.speed+lv*4+c.speed,
+    thorns:Math.round(b.thorns*(1+lv*0.15)+(b.thorns>0?lv*2:0)+c.thorns),
+    dodge:Math.min(0.45,b.dodge+lv*0.02+c.dodge),
+    regen:(b.regen||0)+lv*0.4,
+    level:lv
+  };
+}
+function upgradeCost(basePrice,level){
+  const base=Math.max(25,Math.floor(basePrice*0.35)||25);
+  return Math.floor(base*Math.pow(1.55,level));
+}
+
+// ---------- State ----------
+let state='menu';
+let player,zombies,particles,swings,floatTexts,firePatches,lightningBolts,coinsDrop,decos,projectiles,beams,stars,auras,arrows;
+let wave=1,waveTimer=0,waveSpawning=false,toSpawn=0,spawnAcc=0,zombiesAlive=0;
+let killCount=0,runCoins=0,shake=0,time=0,spawnQueue=[],lastFrame=0;
+let keys=Object.create(null), mouse={x:0,y:0,down:false};
+let storyMode=false, storyWalk=false, storyNode=null, storyMaxWave=0;
+let storyWalkX=0, storyWalkGoal=420, storyGatePulse=0;
+let dlgQueue=[], dlgReward=null, dlgIndex=0;
+
+// ---------- Leaderboard (shared cloud: GitHub Pages + file://) ----------
+function ensurePlayerName(){
+  if(playerName&&playerName.trim()) return playerName.trim();
+  const n=prompt('Register your player name for the global ranks:','Slime_'+Math.floor(Math.random()*900+100));
+  playerName=(n&&n.trim())?n.trim().slice(0,18):('Slime_'+Math.floor(Math.random()*900+100));
+  persist(); return playerName;
+}
+function lbBaseUrl(){return (lbCloudUrl||DEFAULT_LB_URL).replace(/\/?\.json$/i,'').replace(/\/$/,'')}
+function totalBestWave(){return WORLDS.reduce((m,w)=>Math.max(m,bests[w.bestKey]||0),0)}
+function localLbKey(){return 'slime_lb_local_v1'}
+function readLocalLb(){try{return JSON.parse(localStorage.getItem(localLbKey())||'{}')}catch{return{}}}
+function writeLocalLb(map){localStorage.setItem(localLbKey(),JSON.stringify(map))}
+function upsertLocalScore(entry){
+  const map=readLocalLb(); map[entry.id]=entry; writeLocalLb(map); return map;
+}
+async function submitScore(){
+  ensurePlayerName();
+  const entry={id:playerId,name:playerName,best:totalBestWave(),coins,cls:cls().name,updated:Date.now()};
+  upsertLocalScore(entry);
+  try{
+    await fetch(lbBaseUrl()+'/'+playerId+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(entry)});
+  }catch(e){/* offline / file CORS — local still works; cloud syncs when possible */}
+}
+async function fetchLeaderboard(){
+  let cloud={};
+  try{
+    const res=await fetch(lbBaseUrl()+'.json',{cache:'no-store'});
+    if(res.ok){const data=await res.json(); if(data&&typeof data==='object') cloud=data}
+  }catch{}
+  const local=readLocalLb();
+  const merged={...local,...cloud};
+  // prefer higher best / newer
+  Object.keys(local).forEach(id=>{
+    const a=local[id], b=merged[id];
+    if(!b) merged[id]=a;
+    else if((a.best||0)>(b.best||0) || ((a.best||0)===(b.best||0) && (a.updated||0)>(b.updated||0))) merged[id]=a;
+  });
+  writeLocalLb(merged);
+  return Object.values(merged).filter(x=>x&&x.name).sort((a,b)=>(b.best||0)-(a.best||0)||(b.coins||0)-(a.coins||0));
+}
+function renderLeaderboard(rows){
+  const box=document.getElementById('lbList'); if(!box) return;
+  const chip=document.getElementById('playerNameChip'); if(chip) chip.textContent=playerName||'Not registered';
+  if(!rows||!rows.length){box.innerHTML='<p class="hint">No scores yet — finish a normal run to register.</p>'; return}
+  box.innerHTML=rows.slice(0,40).map((r,i)=>{
+    const me=r.id===playerId?' style="outline:2px solid #7dff9a"':'';
+    return `<div class="card" ${me} style="margin-bottom:8px;text-align:left;padding:12px 14px">
+      <div class="meta"><span>#${i+1} <strong style="color:#d1ffdc">${r.name||'???'}</strong></span>
+      <span>Best wave ${r.best||0}</span></div>
+      <div class="meta" style="margin-top:4px"><span>${r.cls||'—'}</span><span>🪙 ${r.coins||0}</span></div></div>`;
+  }).join('');
+}
+async function refreshLeaderboard(){
+  renderLeaderboard(await fetchLeaderboard());
+}
+
+// ---------- UI ----------
+const els={
+  menu:document.getElementById('menu'),pause:document.getElementById('pauseOverlay'),gameOver:document.getElementById('gameOver'),
+  hud:document.getElementById('hud'),shopGrid:document.getElementById('shopGrid'),armorGrid:document.getElementById('armorGrid'),
+  forgeWeapons:document.getElementById('forgeWeapons'),forgeArmor:document.getElementById('forgeArmor'),
+  mapGrid:document.getElementById('mapGrid'),classGrid:document.getElementById('classGrid'),storyPath:document.getElementById('storyPath'),
+  weaponFilters:document.getElementById('weaponFilters'),armorFilters:document.getElementById('armorFilters'),
+  menuCoins:document.getElementById('menuCoins'),menuBest:document.getElementById('menuBest'),
+  menuWeapon:document.getElementById('menuWeapon'),menuArmor:document.getElementById('menuArmor'),menuClass:document.getElementById('menuClass'),
+  hudHp:document.getElementById('hudHp'),hudHpText:document.getElementById('hudHpText'),hudWave:document.getElementById('hudWave'),
+  hudCoins:document.getElementById('hudCoins'),waveBanner:document.getElementById('waveBanner'),goResult:document.getElementById('goResult'),
+  dialogue:document.getElementById('dialogueOverlay'),dlgNpc:document.getElementById('dlgNpc'),dlgLine:document.getElementById('dlgLine')
+};
+document.getElementById('dlgNext').onclick=()=>advanceDialogue();
+document.getElementById('dlgSkip').onclick=()=>finishDialogue();
+
+document.querySelectorAll('.tab').forEach(tab=>{
+  tab.onclick=()=>{
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('view-'+tab.dataset.tab).classList.add('active');
+    if(tab.dataset.tab==='board') refreshLeaderboard();
+  };
+});
+document.getElementById('btnStart').onclick=()=>startGame();
+document.getElementById('btnResume').onclick=()=>resumeGame();
+document.getElementById('btnQuit').onclick=()=>quitToMenu();
+document.getElementById('btnRetry').onclick=()=>{storyMode=false;storyWalk=false;storyNode=null;startGame()};
+document.getElementById('btnMenu').onclick=()=>quitToMenu();
+document.getElementById('btnStoryPlay').onclick=()=>playStory();
+document.getElementById('btnRename').onclick=()=>{playerName=''; ensurePlayerName(); refreshLeaderboard(); submitScore()};
+document.getElementById('btnRefreshLb').onclick=()=>refreshLeaderboard();
+const lbInput=document.getElementById('lbUrlInput');
+if(lbInput){lbInput.value=lbCloudUrl; document.getElementById('btnSaveLbUrl').onclick=()=>{
+  lbCloudUrl=(lbInput.value||'').trim()||DEFAULT_LB_URL; localStorage.setItem('slime_lb_cloud',lbCloudUrl); refreshLeaderboard();
+}}
+
+function cardEl(item,owned,equipped){
+  const c=document.createElement('div');
+  c.className='card'+(owned?' owned':'')+(equipped?' equipped':'');
+  c.style.setProperty('--accent',item.accent||'rgba(74,222,128,.2)');
+  c.style.setProperty('--accent-text',item.accentText||item.color||'#a7f3d0');
+  return c;
+}
+
+function refreshMenu(){
+  const w=getScaledWeapon(), a=getScaledArmor(), wo=world(), c=cls();
+  els.menuCoins.textContent=coins;
+  els.menuBest.textContent=`${wo.icon} ${bests[wo.bestKey]||0}`;
+  els.menuWeapon.textContent=w.name+(w.level?` Lv${w.level}`:'');
+  els.menuArmor.textContent=a.name+(a.level?` Lv${a.level}`:'');
+  els.menuClass.textContent=`${c.name} · PR ${c.rank}`;
+  const chip=document.getElementById('playerNameChip'); if(chip) chip.textContent=playerName||'Not registered';
+  renderMaps(); renderClasses(); renderFilters(); renderShop(); renderArmorShop(); renderForge(); renderStory();
+}
+
+function currentBeat(){return STORY_BEATS[Math.min(storyIndex, STORY_BEATS.length-1)]}
+function renderStory(){
+  const hint=document.getElementById('storyProgressHint');
+  const beat=currentBeat();
+  const done=beat&&beat.type==='end';
+  const pct=Math.min(100, Math.round((storyIndex/(STORY_BEATS.length-1))*100));
+  if(hint) hint.textContent=done
+    ? 'Story complete! Play again restarts from the docks (story gear stays story-only).'
+    : `Progress ${pct}% · Next: ${beat?beat.title:'—'} (${beat?beat.type:'—'}). Story loot never enters normal mode.`;
+}
+
+function playStory(){
+  if(currentBeat()?.type==='end'){storyIndex=0; storyWeapon='story_stick'; storyArmor='leaf'; persist()}
+  resumeStoryBeat();
+}
+
+function resumeStoryBeat(){
+  const beat=currentBeat();
+  if(!beat){storyIndex=0; persist(); return resumeStoryBeat()}
+  storyMode=true; storyNode=beat; storyWalk=false;
+  if(beat.world) selectedMap=beat.world;
+  if(beat.type==='end'){
+    storyMode=false; persist(); showOverlay(els.menu);
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+    document.querySelector('.tab[data-tab="story"]')?.classList.add('active');
+    document.getElementById('view-story').classList.add('active');
+    refreshMenu(); return;
+  }
+  if(beat.type==='captain'){
+    state='menu'; els.hud.classList.remove('active');
+    dlgQueue=(beat.lines||[]).slice(); dlgReward=beat.reward||null; dlgIndex=0;
+    els.dlgNpc.textContent=beat.npc||'Captain'; els.dlgNpc.style.color=beat.color||'#86efac';
+    els.dlgLine.textContent=dlgQueue[0]||'...';
+    showOverlay(els.dialogue); return;
+  }
+  if(beat.type==='walk'){
+    startStoryWalk(beat); return;
+  }
+  if(beat.type==='wave'){
+    storyMaxWave=beat.waves||3;
+    startGame(); return;
+  }
+  advanceStory();
+}
+
+function advanceStory(){
+  storyIndex=Math.min(storyIndex+1, STORY_BEATS.length-1);
+  persist();
+  resumeStoryBeat();
+}
+
+function startStoryWalk(beat){
+  storyMode=true; storyWalk=true; storyNode=beat; storyMaxWave=0;
+  storyWalkGoal=beat.dist||420; storyWalkX=0; storyGatePulse=0;
+  if(beat.world) selectedMap=beat.world;
+  const weapon=getStoryWeapon(), armor=getStoryArmor(), c=cls();
+  const maxHp=Math.max(40,100+armor.hp);
+  player={x:80,y:H*0.62,vx:0,vy:0,r:24,hp:maxHp,maxHp,speed:280+armor.speed,defense:armor.defense,dodge:armor.dodge,thorns:armor.thorns,regen:armor.regen||0,
+    invuln:0,attackCd:0,squash:1,stretch:1,facing:0,wobble:0,weapon,armor,classId:c.id,classColor:c.color,auraTimer:0,multihitLeft:0,chronosTimer:0};
+  zombies=[];particles=[];swings=[];floatTexts=[];firePatches=[];lightningBolts=[];coinsDrop=[];projectiles=[];beams=[];stars=[];auras=[];arrows=[];spawnQueue=[];
+  wave=0;waveTimer=0;waveSpawning=false;toSpawn=0;spawnAcc=0;zombiesAlive=0;killCount=0;runCoins=0;shake=0;time=0;
+  buildDecor(); state='playing'; showOverlay(null); els.hud.classList.add('active');
+  showWaveBanner(0, `${beat.title} — walk right`); updateHud();
+}
+
+function getStoryWeapon(){
+  const base=WEAPONS.find(w=>w.id===storyWeapon)||WEAPONS.find(w=>w.id==='story_stick')||WEAPONS[0];
+  const c=cls();
+  return {...base,damage:Math.round(base.damage*c.damage),cooldown:base.cooldown*c.cooldown,range:Math.round(base.range*c.range),
+    classLifesteal:c.lifesteal||0,critBonus:c.crit||0,level:0};
+}
+function getStoryArmor(){
+  const base=ARMORS.find(a=>a.id===storyArmor)||ARMORS[0];
+  const c=cls();
+  return {...base,hp:base.hp+c.hp,defense:Math.min(0.75,(base.defense||0)+(c.defense||0)),speed:(base.speed||0)+(c.speed||0),
+    dodge:Math.min(0.55,(base.dodge||0)+(c.dodge||0)),thorns:(base.thorns||0)+(c.thorns||0),level:0};
+}
+
+function advanceDialogue(){
+  dlgIndex++;
+  if(dlgIndex>=dlgQueue.length){finishDialogue(); return}
+  els.dlgLine.textContent=dlgQueue[dlgIndex];
+}
+function finishDialogue(){
+  if(dlgReward){
+    // Story-only rewards — never touch normal inventory
+    if(dlgReward.weapon && WEAPONS.find(w=>w.id===dlgReward.weapon)) storyWeapon=dlgReward.weapon;
+    if(dlgReward.armor && ARMORS.find(a=>a.id===dlgReward.armor)) storyArmor=dlgReward.armor;
+  }
+  dlgQueue=[]; dlgReward=null;
+  persist();
+  advanceStory();
+}
+
+function renderMaps(){
+  els.mapGrid.innerHTML='';
+  WORLDS.forEach(w=>{
+    const unlocked=worldUnlocked(w.id);
+    const card=document.createElement('div');
+    card.className='card'+(selectedMap===w.id?' selected':'')+(unlocked?'':' locked');
+    card.style.setProperty('--accent',w.accent+'44');
+    card.innerHTML=`<span class="tag">${w.icon} ${w.id}</span><h3 style="color:${w.accent}">${w.name}</h3>
+      <p>${w.desc}</p><div class="meta"><span>Best: ${bests[w.bestKey]||0}</span>
+      <span class="price">${w.cost===0?'FREE':(unlocked?'UNLOCKED':'🪙 '+w.cost)}</span></div><div class="actions"></div>`;
+    const actions=card.querySelector('.actions');
+    if(unlocked){
+      const btn=document.createElement('button');
+      btn.className='btn ghost'; btn.textContent=selectedMap===w.id?'Selected':'Select';
+      btn.disabled=selectedMap===w.id;
+      btn.onclick=()=>{selectedMap=w.id;persist();refreshMenu()};
+      actions.appendChild(btn);
+    } else {
+      const btn=document.createElement('button');
+      btn.className='btn forge'; btn.textContent=coins>=w.cost?'Unlock':'Need coins';
+      btn.disabled=coins<w.cost;
+      btn.onclick=e=>{e.stopPropagation(); if(coins<w.cost)return; coins-=w.cost; unlockedWorlds.add(w.id); selectedMap=w.id; persist(); refreshMenu()};
+      actions.appendChild(btn);
+    }
+    els.mapGrid.appendChild(card);
+  });
+}
+
+function renderClasses(){
+  els.classGrid.innerHTML='';
+  const sorted=[...CLASSES].sort((a,b)=>(b.power||0)-(a.power||0));
+  sorted.forEach(c=>{
+    const unlocked=classUnlocked(c.id);
+    const card=cardEl(c,unlocked,selectedClass===c.id);
+    if(selectedClass===c.id) card.classList.add('selected');
+    if(!unlocked) card.classList.add('locked');
+    const rc=RANK_COLOR[c.rank]||'#ddd';
+    const shadowBadge=c.shadow?'🌑 ':'';
+    card.innerHTML=`<span class="tag">${shadowBadge}${c.tag}</span>
+      <div class="meta" style="margin-bottom:4px"><span style="color:${rc};font-weight:800">PR ${c.rank}</span><span style="color:${rc}">⚡ ${c.power}</span></div>
+      <h3 style="color:${c.color}">${c.name}</h3><p>${c.desc}</p>
+      <div class="meta"><span>⚔×${c.damage} · HP${c.hp>=0?'+':''}${c.hp}</span><span>${Math.round(c.dodge*100)}% dodge</span></div>
+      <div class="meta"><span class="price">${c.cost===0?'FREE':(unlocked?'OWNED':'🪙 '+c.cost)}</span>
+      ${c.shadow?'<span style="color:#a78bfa">Shadow Line</span>':''}</div>
+      <div class="actions"></div>`;
+    const actions=card.querySelector('.actions');
+    if(!unlocked){
+      const buy=document.createElement('button');
+      buy.className='btn forge';
+      buy.textContent=coins>=c.cost?'Unlock':'Need coins';
+      buy.disabled=coins<c.cost;
+      buy.onclick=()=>{
+        if(coins<c.cost||unlockedClasses.has(c.id)) return;
+        coins-=c.cost; unlockedClasses.add(c.id); selectedClass=c.id; persist(); refreshMenu();
+      };
+      actions.appendChild(buy);
+    } else {
+      const btn=document.createElement('button');
+      btn.className='btn ghost'; btn.textContent=selectedClass===c.id?'Active':'Choose';
+      btn.disabled=selectedClass===c.id;
+      btn.onclick=()=>{selectedClass=c.id;persist();refreshMenu()};
+      actions.appendChild(btn);
+    }
+    els.classGrid.appendChild(card);
+  });
+}
+
+function renderFilters(){
+  const make=(el,cur,set)=>{
+    el.innerHTML='';
+    const all=document.createElement('button'); all.className='filter-chip'+(cur==='all'?' active':''); all.textContent='All';
+    all.onclick=()=>{set('all');refreshMenu()}; el.appendChild(all);
+    WORLDS.forEach(w=>{
+      const b=document.createElement('button');
+      b.className='filter-chip'+(cur===w.id?' active':'');
+      b.textContent=`${w.icon} ${w.name.split(' ')[0]}`;
+      b.onclick=()=>{set(w.id);refreshMenu()};
+      el.appendChild(b);
+    });
+  };
+  make(els.weaponFilters,shopWorldFilter,v=>shopWorldFilter=v);
+  make(els.armorFilters,armorWorldFilter,v=>armorWorldFilter=v);
+}
+
+function renderShop(){
+  els.shopGrid.innerHTML='';
+  WEAPONS.filter(w=>!w.storyOnly&&(shopWorldFilter==='all'||w.world===shopWorldFilter)).forEach(w=>{
+    const locked=!worldUnlocked(w.world);
+    const owned=ownedWeapons.has(w.id), eq=equippedWeapon===w.id, scaled=getScaledWeapon(w.id);
+    const card=cardEl(w,owned,eq); if(locked&&!owned) card.classList.add('locked');
+    card.innerHTML=`<span class="tag">${w.kind==='bow'?'🏹 ':''}${w.tag} · ${w.world}</span><h3 style="color:${w.color}">${w.name}</h3><p>${w.desc}</p>
+      <div class="meta"><span>${w.kind==='bow'?'🏹':'⚔'} ${scaled.damage} · ${scaled.cooldown.toFixed(2)}s${owned?` · <span class="lvl">Lv${scaled.level}</span>`:''}</span>
+      <span class="price">${w.price===0?'FREE':'🪙 '+w.price}</span></div><div class="actions"></div>`;
+    const actions=card.querySelector('.actions');
+    if(!owned){
+      const buy=document.createElement('button'); buy.className='btn primary'; buy.textContent=locked?'Locked': 'Buy';
+      buy.disabled=locked||coins<w.price; buy.onclick=()=>buyWeapon(w.id); actions.appendChild(buy);
+    } else {
+      const eqb=document.createElement('button'); eqb.className='btn ghost'; eqb.textContent=eq?'Equipped':'Equip';
+      eqb.disabled=eq; eqb.onclick=()=>equipWeapon(w.id); actions.appendChild(eqb);
+    }
+    els.shopGrid.appendChild(card);
+  });
+}
+function renderArmorShop(){
+  els.armorGrid.innerHTML='';
+  ARMORS.filter(a=>armorWorldFilter==='all'||a.world===armorWorldFilter).forEach(a=>{
+    const locked=!worldUnlocked(a.world);
+    const owned=ownedArmor.has(a.id), eq=equippedArmor===a.id, scaled=getScaledArmor(a.id);
+    const card=cardEl(a,owned,eq); if(locked&&!owned) card.classList.add('locked');
+    card.innerHTML=`<span class="tag">${a.tag} · ${a.world}</span><h3 style="color:${a.color}">${a.name}</h3><p>${a.desc}</p>
+      <div class="meta"><span>+${scaled.hp} HP · ${(scaled.defense*100).toFixed(0)}%${scaled.regen?` · ❤️${scaled.regen.toFixed(1)}`:''}${owned?` · <span class="lvl">Lv${scaled.level}</span>`:''}</span>
+      <span class="price">${a.price===0?'FREE':'🪙 '+a.price}</span></div><div class="actions"></div>`;
+    const actions=card.querySelector('.actions');
+    if(!owned){
+      const buy=document.createElement('button'); buy.className='btn primary'; buy.textContent=locked?'Locked':'Buy';
+      buy.disabled=locked||coins<a.price; buy.onclick=()=>buyArmor(a.id); actions.appendChild(buy);
+    } else {
+      const eqb=document.createElement('button'); eqb.className='btn ghost'; eqb.textContent=eq?'Equipped':'Equip';
+      eqb.disabled=eq; eqb.onclick=()=>equipArmor(a.id); actions.appendChild(eqb);
+    }
+    els.armorGrid.appendChild(card);
+  });
+}
+function renderForge(){
+  els.forgeWeapons.innerHTML=''; els.forgeArmor.innerHTML='';
+  WEAPONS.filter(w=>ownedWeapons.has(w.id)&&!w.storyOnly).forEach(w=>{
+    const lv=weaponLevel(w.id), cost=upgradeCost(w.price,lv), next=getScaledWeapon(w.id);
+    const card=cardEl(w,true,equippedWeapon===w.id);
+    card.innerHTML=`<span class="tag">${w.tag}</span><h3 style="color:${w.color}">${w.name}</h3>
+      <p>${w.desc}</p><p>⚔ ${next.damage} · ${next.cooldown.toFixed(2)}s · R${next.range}</p>
+      <div class="meta"><span class="lvl">Lv ${lv}/${MAX_LEVEL}</span><span class="price">${lv>=MAX_LEVEL?'MAX':'🪙 '+cost}</span></div><div class="actions"></div>`;
+    const btn=document.createElement('button'); btn.className='btn forge';
+    if(lv>=MAX_LEVEL){btn.textContent='Maxed';btn.disabled=true}
+    else{btn.textContent='Upgrade';btn.disabled=coins<cost;btn.onclick=()=>upgradeWeapon(w.id)}
+    card.querySelector('.actions').appendChild(btn); els.forgeWeapons.appendChild(card);
+  });
+  ARMORS.filter(a=>ownedArmor.has(a.id)).forEach(a=>{
+    const lv=armorLevel(a.id), cost=upgradeCost(a.price,lv), next=getScaledArmor(a.id);
+    const card=cardEl(a,true,equippedArmor===a.id);
+    card.innerHTML=`<span class="tag">${a.tag}</span><h3 style="color:${a.color}">${a.name}</h3>
+      <p>+${next.hp} HP · ${(next.defense*100).toFixed(0)}% def · ${(next.dodge*100).toFixed(0)}% dodge</p>
+      <div class="meta"><span class="lvl">Lv ${lv}/${MAX_LEVEL}</span><span class="price">${lv>=MAX_LEVEL?'MAX':'🪙 '+cost}</span></div><div class="actions"></div>`;
+    const btn=document.createElement('button'); btn.className='btn forge';
+    if(lv>=MAX_LEVEL){btn.textContent='Maxed';btn.disabled=true}
+    else{btn.textContent='Upgrade';btn.disabled=coins<cost;btn.onclick=()=>upgradeArmor(a.id)}
+    card.querySelector('.actions').appendChild(btn); els.forgeArmor.appendChild(card);
+  });
+}
+
+function buyWeapon(id){const w=getWeaponBase(id); if(w.storyOnly||ownedWeapons.has(id)||coins<w.price||!worldUnlocked(w.world))return; coins-=w.price; ownedWeapons.add(id); weaponLevels[id]=0; equippedWeapon=id; persist(); refreshMenu()}
+function equipWeapon(id){const w=getWeaponBase(id); if(w.storyOnly||!ownedWeapons.has(id))return; equippedWeapon=id; persist(); refreshMenu()}
+function buyArmor(id){const a=getArmorBase(id); if(ownedArmor.has(id)||coins<a.price||!worldUnlocked(a.world))return; coins-=a.price; ownedArmor.add(id); armorLevels[id]=0; equippedArmor=id; persist(); refreshMenu()}
+function equipArmor(id){if(!ownedArmor.has(id))return; equippedArmor=id; persist(); refreshMenu()}
+function upgradeWeapon(id){const lv=weaponLevel(id); if(lv>=MAX_LEVEL||!ownedWeapons.has(id))return; const cost=upgradeCost(getWeaponBase(id).price,lv); if(coins<cost)return; coins-=cost; weaponLevels[id]=lv+1; persist(); refreshMenu()}
+function upgradeArmor(id){const lv=armorLevel(id); if(lv>=MAX_LEVEL||!ownedArmor.has(id))return; const cost=upgradeCost(getArmorBase(id).price,lv); if(coins<cost)return; coins-=cost; armorLevels[id]=lv+1; persist(); refreshMenu()}
+
+function showOverlay(el){[els.menu,els.pause,els.gameOver,els.dialogue].forEach(o=>o&&o.classList.remove('active')); if(el) el.classList.add('active')}
+function updateHud(){if(!player)return; els.hudHp.style.width=(Math.max(0,player.hp/player.maxHp)*100)+'%'; els.hudHpText.textContent=Math.ceil(player.hp); els.hudWave.textContent=storyWalk?'🚶':(storyMode?'📖':'')+(world().icon||'')+(storyWalk?'':wave); els.hudCoins.textContent=storyMode?'FUN':coins}
+function showWaveBanner(n,label){els.waveBanner.textContent=label||`WAVE ${n}`; els.waveBanner.classList.remove('show'); void els.waveBanner.offsetWidth; els.waveBanner.classList.add('show')}
+
+function resize(){dpr=Math.min(devicePixelRatio||1,2); W=innerWidth; H=innerHeight; canvas.width=W*dpr|0; canvas.height=H*dpr|0; canvas.style.width=W+'px'; canvas.style.height=H+'px'; ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',resize); resize();
+
+addEventListener('keydown',e=>{
+  keys[e.code]=true;
+  if(e.code==='Escape'){if(state==='playing')pauseGame(); else if(state==='paused')resumeGame()}
+  if((e.code==='Space'||e.code==='KeyJ')&&state==='playing'){e.preventDefault(); tryAttack()}
+});
+addEventListener('keyup',e=>keys[e.code]=false);
+canvas.addEventListener('mousemove',e=>{const r=canvas.getBoundingClientRect(); mouse.x=e.clientX-r.left; mouse.y=e.clientY-r.top});
+canvas.addEventListener('mousedown',e=>{if(e.button===0&&state==='playing'){mouse.down=true; tryAttack()}});
+addEventListener('mouseup',()=>mouse.down=false);
+
+function rand(a,b){return a+Math.random()*(b-a)}
+function randInt(a,b){return Math.floor(rand(a,b+1))}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function len(x,y){return Math.hypot(x,y)}
+function norm(x,y){const l=len(x,y)||1; return {x:x/l,y:y/l}}
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+function ang(a,b){return Math.atan2(b.y-a.y,b.x-a.x)}
+function spawnParticle(x,y,opts={}){const n=opts.count||1; for(let i=0;i<n;i++){const a=opts.angle!=null?opts.angle+rand(-.5,.5):rand(0,Math.PI*2); const sp=(opts.speed||rand(40,180))*rand(.4,1.2); particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:opts.life||rand(.3,.8),maxLife:opts.life||rand(.3,.8),size:opts.size||rand(2,6),color:opts.color||'#7dff9a',gravity:opts.gravity||0,fade:opts.fade!==false})}}
+function floatText(x,y,text,color='#fff'){floatTexts.push({x,y,text,color,life:.9,vy:-40})}
+function edgePos(){const e=randInt(0,3),m=50; if(e===0)return{x:rand(-m,W+m),y:-m}; if(e===1)return{x:W+m,y:rand(-m,H+m)}; if(e===2)return{x:rand(-m,W+m),y:H+m}; return{x:-m,y:rand(-m,H+m)}}
+function buildDecor(){
+  decos=[];
+  const th=(state==='playing'||state==='paused'?world().theme:'moss');
+  const push=(kind,n,extra=()=>({}))=>{for(let i=0;i<n;i++) decos.push({kind,x:rand(30,W-30),y:rand(30,H-30),s:rand(14,40),a:rand(0,Math.PI*2),ph:rand(0,Math.PI*2),...extra()})};
+  if(th==='moss'){push('grave',12,()=>({lean:rand(-.2,.2),s:rand(16,28)})); push('bush',26,()=>({hue:rand(90,140),s:rand(18,36)})); push('cross',4)}
+  else if(th==='abyss'){push('star',55,()=>({s:rand(1,3),tw:rand(.5,2)})); push('hole',7,()=>({s:rand(28,70)})); push('rift',5,()=>({s:rand(40,90),lean:rand(-.4,.4)}))}
+  else if(th==='ember'){push('rock',14,()=>({s:rand(20,42)})); push('ember',30,()=>({s:rand(3,8)})); push('crack',8,()=>({s:rand(40,100),lean:rand(-.5,.5)}))}
+  else if(th==='frost'){push('ice',16,()=>({s:rand(18,48)})); push('flake',40,()=>({s:rand(2,6),tw:rand(.4,1.5)})); push('pine',8,()=>({s:rand(30,55)}))}
+  else if(th==='storm'){push('peak',10,()=>({s:rand(40,90)})); push('cloud',12,()=>({s:rand(40,80)})); push('boltmark',8,()=>({s:rand(20,40)}))}
+  else if(th==='verdant'){push('bush',18,()=>({hue:rand(70,130),s:rand(22,44)})); push('mushroom',16,()=>({s:rand(12,28),hue:rand(80,140)})); push('vine',10,()=>({s:rand(40,90),lean:rand(-.6,.6)})); push('spore',20,()=>({s:rand(3,7)}))}
+  else if(th==='celestial'){push('star',70,()=>({s:rand(1,4),tw:rand(.3,2)})); push('planet',5,()=>({s:rand(24,55),hue:rand(200,320)})); push('ring',4,()=>({s:rand(50,100)}))}
+  else if(th==='shadow'){push('reed',22,()=>({s:rand(28,60),lean:rand(-.25,.25)})); push('mist',14,()=>({s:rand(50,120)})); push('stump',8,()=>({s:rand(16,30)}))}
+  else if(th==='crystal'){push('crystal',20,()=>({s:rand(16,46),lean:rand(-.3,.3),hue:rand(170,220)})); push('shard',25,()=>({s:rand(6,16),lean:rand(0,Math.PI)})); push('geode',6,()=>({s:rand(28,50)}))}
+  else if(th==='bone'){push('skull',12,()=>({s:rand(16,34)})); push('rib',14,()=>({s:rand(30,70),lean:rand(-.4,.4)})); push('bonepile',10,()=>({s:rand(20,40)}))}
+  else if(th==='mirage'){push('dune',12,()=>({s:rand(60,140)})); push('cactus',10,()=>({s:rand(24,48)})); push('mirageorb',8,()=>({s:rand(18,36)})); push('heat',16,()=>({s:rand(40,90)}))}
+  else if(th==='nether'){push('throne',3,()=>({s:rand(50,80)})); push('pillar',8,()=>({s:rand(40,90)})); push('bloodpool',10,()=>({s:rand(24,55)})); push('crownbit',12,()=>({s:rand(8,18)}))}
+  else if(th==='aether'){push('cloud',18,()=>({s:rand(40,100)})); push('island',8,()=>({s:rand(40,80)})); push('wind',20,()=>({s:rand(20,50),lean:rand(-.5,.5)})); push('star',25,()=>({s:rand(1,3),tw:rand(.5,2)}))}
+  else if(th==='tidal'){push('coral',16,()=>({s:rand(18,42),hue:rand(330,40)})); push('bubble',28,()=>({s:rand(3,12),tw:rand(.5,2)})); push('wreck',6,()=>({s:rand(40,80),lean:rand(-.2,.2)})); push('kelp',12,()=>({s:rand(40,90),lean:rand(-.3,.3)}))}
+  else if(th==='blight'){push('mushroom',18,()=>({s:rand(14,36),hue:rand(60,120)})); push('hive',8,()=>({s:rand(36,70)})); push('spore',30,()=>({s:rand(3,9)})); push('cyst',10,()=>({s:rand(16,32)}))}
+  else if(th==='forge'){push('anvil',6,()=>({s:rand(28,48)})); push('lava',12,()=>({s:rand(30,70)})); push('gear',14,()=>({s:rand(16,36),ph:rand(0,6)})); push('spark',24,()=>({s:rand(2,6)}))}
+  else if(th==='omega'){push('star',40,()=>({s:rand(1,4),tw:rand(.4,2)})); push('hole',6,()=>({s:rand(40,90)})); push('fractal',12,()=>({s:rand(30,70),ph:rand(0,6)})); push('glyph',16,()=>({s:rand(14,30),lean:rand(0,Math.PI)}))}
+  else {push('bush',20,()=>({hue:rand(90,140)})); push('grave',8)}
+}
+
+function makeEnemy(type){
+  const p=edgePos();
+  const meta=(WORLD_ENEMIES[selectedMap]||[]).find(e=>e.type===type)||{};
+  const ai=meta.ai||type;
+  const base={x:p.x,y:p.y,vx:0,vy:0,hitFlash:0,slow:0,burn:0,poison:0,bleed:0,stun:0,wobble:rand(0,Math.PI*2),attackCd:0,dead:false,alpha:1,phase:0,specialCd:rand(.5,1.5),kbResist:1,ai,visual:type};
+  const table={
+    runner:{r:14,hp:22+wave*8,speed:95+wave*6,dmg:8+wave*.8,color:'#6b8f3a',coin:[1,2]},
+    elite:{r:28,hp:90+wave*28,speed:48+wave*3,dmg:18+wave*2,color:'#8b2e2e',coin:[4,7],kbResist:.6},
+    archer:{r:17,hp:40+wave*14,speed:50+wave*2.5,dmg:8+wave,color:'#d6d3d1',coin:[3,5]},
+    bloater:{r:26,hp:70+wave*22,speed:32+wave*1.5,dmg:12+wave,color:'#65a30d',coin:[4,6],kbResist:.7},
+    stalker:{r:16,hp:55+wave*18,speed:120+wave*7,dmg:14+wave*1.5,color:'#312e81',coin:[5,8],alpha:.35},
+    golem:{r:34,hp:180+wave*45,speed:28+wave*1.2,dmg:22+wave*2,color:'#64748b',coin:[8,12],kbResist:.25},
+    warden:{r:38,hp:320+wave*70,speed:42+wave*2,dmg:28+wave*3,color:'#4c1d95',coin:[15,22],kbResist:.35},
+    ashfiend:{r:18,hp:55+wave*18,speed:70+wave*5,dmg:14+wave,color:'#ea580c',coin:[5,8]},
+    cryospawn:{r:20,hp:70+wave*20,speed:45+wave*3,dmg:12+wave,color:'#38bdf8',coin:[6,10]},
+    scrapling:{r:12,hp:28+wave*10,speed:140+wave*8,dmg:10+wave*1.2,color:'#a8a29e',coin:[4,7]},
+    hexwraith:{r:17,hp:80+wave*22,speed:85+wave*4,dmg:16+wave*1.5,color:'#a855f7',coin:[8,12],alpha:.5},
+    fungoid:{r:24,hp:110+wave*28,speed:38+wave*2,dmg:15+wave,color:'#84cc16',coin:[9,14],kbResist:.7},
+    razortusk:{r:22,hp:130+wave*32,speed:75+wave*4,dmg:22+wave*2,color:'#b91c1c',coin:[10,16],kbResist:.55},
+    clockwork:{r:26,hp:160+wave*36,speed:40+wave*2,dmg:18+wave*1.5,color:'#f59e0b',coin:[12,18],kbResist:.45},
+    bloodooze:{r:28,hp:150+wave*34,speed:50+wave*3,dmg:20+wave*2,color:'#be123c',coin:[13,20],kbResist:.5},
+    stormbrute:{r:32,hp:240+wave*50,speed:55+wave*3,dmg:26+wave*2.5,color:'#eab308',coin:[18,26],kbResist:.4},
+    voidemperor:{r:42,hp:420+wave*85,speed:48+wave*2.5,dmg:34+wave*3,color:'#4c1d95',coin:[28,40],kbResist:.3},
+    normal:{r:18,hp:35+wave*12,speed:55+wave*4.5,dmg:10+wave*1.2,color:'#5a7a4a',coin:[1,3]}
+  };
+  const t=table[ai]||table.normal;
+  const wo=world();
+  let e={...base,...t,type:type,theme:wo.theme,hp:Math.round(t.hp*wo.hpMul),maxHp:0,speed:Math.round(t.speed*wo.speedMul),dmg:Math.round(t.dmg*wo.dmgMul),
+    coin:[Math.ceil(t.coin[0]*wo.coinMul),Math.ceil(t.coin[1]*wo.coinMul)],color:meta.color||t.color};
+  e.maxHp=e.hp;
+  return e;
+}
+
+function pickEnemyType(){
+  const rolls=[['normal',1]];
+  if(wave>=2) rolls.push(['runner',.35]);
+  if(wave>=3) rolls.push(['elite',.18+wave*.01]);
+  (WORLD_ENEMIES[selectedMap]||[]).forEach((u,i)=>{if(wave>=u.wave) rolls.push([u.type,.22-i*.015])});
+  const total=rolls.reduce((s,r)=>s+r[1],0); let t=Math.random()*total;
+  for(const [type,w] of rolls){t-=w; if(t<=0) return type}
+  return 'normal';
+}
+
+function startGame(){
+  if(!storyMode && !worldUnlocked(selectedMap)){selectedMap='graveyard'; persist()}
+  storyWalk=false;
+  if(!storyMode){
+    const wpn=getWeaponBase();
+    if(wpn.kind==='bow' && !world().bows) equippedWeapon='starter';
+    if(WEAPONS.find(w=>w.id===equippedWeapon)?.storyOnly) equippedWeapon='starter';
+  }
+  const weapon=storyMode?getStoryWeapon():getScaledWeapon();
+  const armor=storyMode?getStoryArmor():getScaledArmor();
+  const c=cls();
+  const maxHp=Math.max(40,100+armor.hp);
+  player={x:W/2,y:H/2,vx:0,vy:0,r:24,hp:maxHp,maxHp,speed:265+armor.speed,defense:armor.defense,dodge:armor.dodge,thorns:armor.thorns,regen:armor.regen||0,
+    invuln:0,attackCd:0,squash:1,stretch:1,facing:0,wobble:0,weapon,armor,classId:c.id,classColor:c.color,auraTimer:0,multihitLeft:0,chronosTimer:0};
+  zombies=[];particles=[];swings=[];floatTexts=[];firePatches=[];lightningBolts=[];coinsDrop=[];projectiles=[];beams=[];stars=[];auras=[];arrows=[];spawnQueue=[];
+  wave=1;waveTimer=0;waveSpawning=false;toSpawn=0;spawnAcc=0;zombiesAlive=0;killCount=0;runCoins=0;shake=0;time=0;
+  if(!storyMode){storyMaxWave=0; storyNode=null}
+  buildDecor(); state='playing'; showOverlay(null); els.hud.classList.add('active'); beginWave(1); updateHud();
+}
+function pauseGame(){state='paused'; showOverlay(els.pause)}
+function resumeGame(){state='playing'; showOverlay(null); lastFrame=performance.now()}
+function quitToMenu(){state='menu'; storyMode=false; storyWalk=false; storyNode=null; els.hud.classList.remove('active'); showOverlay(els.menu); refreshMenu()}
+function endGame(){
+  state='dead'; els.hud.classList.remove('active');
+  if(!storyMode){const key=world().bestKey; if(wave>(bests[key]||0)) bests[key]=wave; persist(); submitScore()}
+  else persist();
+  const title=storyMode?`Story: ${storyNode?storyNode.title:'Battle'}`:`${world().icon} ${world().name}`;
+  els.goResult.innerHTML=`<strong>${title}</strong><br>Class: <strong>${cls().name}</strong><br>Wave <strong>${wave}</strong> · Kills <strong>${killCount}</strong><br>Coins <strong style="color:#f1c40f">+${runCoins}</strong> (total ${coins})`;
+  showOverlay(els.gameOver);
+  storyMode=false; storyWalk=false; storyNode=null;
+}
+function completeStoryFight(){
+  state='menu'; els.hud.classList.remove('active'); storyWalk=false;
+  // keep storyMode briefly while advancing
+  advanceStory();
+}
+function beginWave(n){
+  wave=n; const wo=world();
+  if(storyMode && storyMaxWave && n>storyMaxWave){ completeStoryFight(); return; }
+  const base=5+Math.floor(n*(2.4+wo.hpMul*.2)); const extras=Math.floor((n-1)/2);
+  spawnQueue=[];
+  (WORLD_ENEMIES[selectedMap]||[]).forEach(u=>{if(n>=u.wave) spawnQueue.push(u.type)});
+  toSpawn=base+extras; zombiesAlive=toSpawn+spawnQueue.length; waveSpawning=true; spawnAcc=0; waveTimer=0;
+  let label=n===1?`${wo.icon} WAVE 1`:`WAVE ${n}`;
+  if(storyMode) label=`${storyNode?storyNode.title:'Story'} — Wave ${n}/${storyMaxWave}`;
+  const debut=(WORLD_ENEMIES[selectedMap]||[]).find(u=>u.wave===n); if(debut&&!storyMode) label=`WAVE ${n} — ${debut.label}!`;
+  showWaveBanner(n,label); updateHud();
+}
+function spawnNext(){const type=spawnQueue.length?spawnQueue.shift():pickEnemyType(); zombies.push(makeEnemy(type))}
+
+function setTimeoutSafe(fn,ms){const start=performance.now(); (function check(now){if(state!=='playing')return; if(now-start>=ms)fn(); else requestAnimationFrame(check)})(start)}
+
+function tryAttack(){
+  if(!player||player.attackCd>0)return;
+  const w=player.weapon; player.attackCd=w.cooldown;
+  const aim=Math.atan2(mouse.y-player.y,mouse.x-player.x); player.facing=aim;
+  if(w.kind==='bow'){
+    fireBow(aim,w);
+    if(w.ability==='firetrail') firePatches.push({x:player.x+Math.cos(aim)*50,y:player.y+Math.sin(aim)*50,r:36,life:1.6,maxLife:1.6});
+    if(w.ability==='chronos'){player.chronosTimer=1.1; zombies.forEach(z=>{if(!z.dead&&dist(z,player)<180)z.slow=Math.max(z.slow,1.5)})}
+    if(w.ability==='rift'){player.x=clamp(player.x+Math.cos(aim)*55,player.r,W-player.r); player.y=clamp(player.y+Math.sin(aim)*55,player.r,H-player.r)}
+    player.squash=.85; player.stretch=1.15; shake=Math.max(shake,3);
+    spawnParticle(player.x+Math.cos(aim)*28,player.y+Math.sin(aim)*28,{count:6,color:w.color,speed:90,life:.25,size:2});
+    return;
+  }
+  doSwing(aim,w,1);
+  if(w.ability==='multihit') player.multihitLeft=3;
+  if(w.ability==='afterimage'){setTimeoutSafe(()=>{if(state==='playing'&&player)doSwing(aim+rand(-.15,.15),w,.85,true)},100); setTimeoutSafe(()=>{if(state==='playing'&&player)doSwing(aim+rand(-.25,.25),w,.55,true)},200); if(w.id==='night'||w.world==='celestial') setTimeoutSafe(()=>{if(state==='playing'&&player)doSwing(aim+rand(-.3,.3),w,.45,true)},280)}
+  if(w.ability==='beam') fireBeam(aim,w);
+  if(w.ability==='slam') triggerSlam(w);
+  if(w.ability==='void'){pullVoid(w); if(w.id==='genesis'||w.id==='creation') triggerSlam(w)}
+  if(w.ability==='rift'){player.x=clamp(player.x+Math.cos(aim)*70,player.r,W-player.r); player.y=clamp(player.y+Math.sin(aim)*70,player.r,H-player.r); spawnParticle(player.x,player.y,{count:14,color:'#22d3ee',speed:140,life:.35})}
+  if(w.ability==='chronos'){player.chronosTimer=1.4; zombies.forEach(z=>{if(!z.dead&&dist(z,player)<200)z.slow=Math.max(z.slow,1.8)}); spawnParticle(player.x,player.y,{count:16,color:'#f472b6',speed:100,life:.4})}
+  if(w.ability==='firetrail') firePatches.push({x:player.x+Math.cos(aim)*40,y:player.y+Math.sin(aim)*40,r:42,life:2.2,maxLife:2.2});
+  player.squash=.75; player.stretch=1.25; shake=Math.max(shake,4);
+}
+function fireBow(aim,w){
+  const shots=Math.max(1,w.multishot||1);
+  for(let i=0;i<shots;i++){
+    const spread=(i-(shots-1)/2)*0.09;
+    const a=aim+spread;
+    const sp=500+(w.pierce||0)*10;
+    arrows.push({x:player.x+Math.cos(a)*20,y:player.y+Math.sin(a)*20,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,
+      dmg:w.damage,r:5,life:2.4,color:w.color,pierce:w.pierce||0,hit:new Set(),ability:w.ability||null});
+  }
+}
+function doSwing(aim,w,dmgMul=1,ghost=false){swings.push({x:player.x,y:player.y,angle:aim,arc:w.arc,range:w.range,life:ghost?.14:.18,maxLife:ghost?.14:.18,color:ghost?'#e9d5ff':w.color,hit:new Set(),dmgMul,ghost}); spawnParticle(player.x+Math.cos(aim)*30,player.y+Math.sin(aim)*30,{count:ghost?5:8,color:w.color,speed:120,life:.35,size:3})}
+function fireBeam(aim,w){const L=w.range+40; beams.push({x:player.x,y:player.y,angle:aim,len:L,life:.22,maxLife:.22,color:w.color}); zombies.forEach(z=>{if(z.dead)return; const dx=z.x-player.x,dy=z.y-player.y; const proj=dx*Math.cos(aim)+dy*Math.sin(aim); if(proj<0||proj>L)return; const px=player.x+Math.cos(aim)*proj,py=player.y+Math.sin(aim)*proj; if(Math.hypot(z.x-px,z.y-py)<z.r+16) hitZombie(z,w.damage*1.45,aim,w.knockback)}); shake=Math.max(shake,8)}
+function triggerSlam(w){shake=Math.max(shake,16); spawnParticle(player.x,player.y,{count:36,color:w.color,speed:280,life:.5,size:6}); zombies.forEach(z=>{if(!z.dead&&dist(z,player)<155) hitZombie(z,w.damage*.95,ang(player,z),w.knockback)})}
+function pullVoid(w){spawnParticle(player.x,player.y,{count:26,color:'#6d28d9',speed:200,life:.45,size:5}); zombies.forEach(z=>{if(z.dead)return; if(dist(z,player)<210){const a=ang(z,player); z.vx+=Math.cos(a)*480; z.vy+=Math.sin(a)*480; hitZombie(z,w.damage*.35,a,60); if(z.hp/z.maxHp<.3){floatText(z.x,z.y-z.r,'EXECUTE','#c4b5fd'); hitZombie(z,z.hp+1,a,100)}}})}
+function chainLightning(origin,dmg){const targets=zombies.filter(z=>!z.dead&&z!==origin&&dist(z,origin)<160).sort((a,b)=>dist(a,origin)-dist(b,origin)).slice(0,3); let prev=origin; targets.forEach((t,i)=>{lightningBolts.push({x1:prev.x,y1:prev.y,x2:t.x,y2:t.y,life:.2}); t.hp-=dmg*(1-i*.15); t.hitFlash=.15; floatText(t.x,t.y-t.r,Math.round(dmg),'#fde047'); if(t.hp<=0)killZombie(t); prev=t})}
+function triggerNova(x,y,dmg){shake=Math.max(shake,10); spawnParticle(x,y,{count:28,color:'#a78bfa',speed:220,life:.5,size:5}); for(let i=0;i<24;i++){const a=i/24*Math.PI*2; particles.push({x:x+Math.cos(a)*20,y:y+Math.sin(a)*20,vx:Math.cos(a)*280,vy:Math.sin(a)*280,life:.35,maxLife:.35,size:4,color:'#c4b5fd',gravity:0,fade:true})} zombies.forEach(z=>{if(!z.dead&&dist(z,{x,y})<150) hitZombie(z,dmg,ang({x,y},z),320)})}
+
+function hitZombie(z,damage,knockAngle,knockForce){
+  if(z.dead)return; let dmg=damage; const w=player.weapon;
+  const critChance=.28+(w.critBonus||0)+weaponLevel(w.id)*.03;
+  if((w.ability==='crit'||(w.critBonus||0)>0)&&Math.random()<critChance){dmg*=(w.ability==='crit'?2.4:1.8); floatText(z.x,z.y-z.r-12,'CRIT!', '#67e8f9')}
+  z.hp-=dmg; z.hitFlash=.15; const resist=z.kbResist??1; z.vx+=Math.cos(knockAngle)*knockForce*resist; z.vy+=Math.sin(knockAngle)*knockForce*resist;
+  floatText(z.x,z.y-z.r,Math.round(dmg),'#ffeaa7'); spawnParticle(z.x,z.y,{count:6,color:z.color,speed:140,size:4}); shake=Math.max(shake,3+dmg*.04);
+  if(w.ability==='frost'){z.slow=Math.max(z.slow,1.4)}
+  if(w.ability==='poison') z.poison=Math.max(z.poison,3.8);
+  if(w.ability==='bleed') z.bleed=Math.min(6,(z.bleed||0)+1.8);
+  if(w.ability==='stun'){z.stun=Math.max(z.stun||0,.9); z.slow=Math.max(z.slow,1.2)}
+  if(w.ability==='splash'){zombies.forEach(o=>{if(!o.dead&&o!==z&&dist(o,z)<70){o.hp-=dmg*.35; o.hitFlash=.1; if(o.hp<=0)killZombie(o)}}); spawnParticle(z.x,z.y,{count:8,color:'#38bdf8',speed:120,life:.3})}
+  if(w.ability==='lightning'&&Math.random()<.45) chainLightning(z,dmg*.65);
+  if(w.ability==='nova'&&Math.random()<(w.id==='doom'||w.id==='supernova'||w.id==='infernova'?.32:.18)) triggerNova(player.x,player.y,dmg*(w.id==='doom'||w.id==='supernova'?1.1:.8));
+  if(w.ability==='starfall') stars.push({x:z.x+rand(-20,20),y:z.y-180,tx:z.x,ty:z.y,life:.45,maxLife:.45,dmg:dmg*.75,target:z});
+  if(player.weapon.classLifesteal>0){const heal=Math.max(1,Math.round(dmg*player.weapon.classLifesteal*.15)); player.hp=Math.min(player.maxHp,player.hp+heal)}
+  if(z.hp<=0) killZombie(z);
+}
+
+function killZombie(z){
+  if(z.dead)return; z.dead=true; zombiesAlive--; killCount++;
+  if(z.ai==='bloater'){spawnParticle(z.x,z.y,{count:30,color:z.color,speed:220,life:.55,size:6}); shake=Math.max(shake,10); if(dist(z,player)<95) damagePlayer(Math.round(z.dmg*1.4),z); zombies.forEach(o=>{if(!o.dead&&o!==z&&dist(o,z)<90){o.hp-=25+wave*3; o.hitFlash=.15; if(o.hp<=0)killZombie(o)}})}
+  if(!storyMode){
+    const [cmin,cmax]=z.coin||[1,3]; const coinValue=randInt(cmin,cmax); coins+=coinValue; runCoins+=coinValue; persist();
+    floatText(z.x,z.y,'+'+coinValue,'#f1c40f'); coinsDrop.push({x:z.x,y:z.y,vy:-80,life:.5});
+  } else {
+    floatText(z.x,z.y,'✦','#bae6fd');
+  }
+  spawnParticle(z.x,z.y,{count:16,color:z.color,speed:160,life:.55,size:5});
+  if(player.weapon.ability==='lifesteal'){const heal=player.weapon.id==='soul'||player.weapon.world==='verdant'?10:5; player.hp=Math.min(player.maxHp,player.hp+heal); floatText(player.x,player.y-30,'+'+heal+' HP','#f472b6')}
+  if(player.weapon.ability==='explode'){spawnParticle(z.x,z.y,{count:22,color:'#fb923c',speed:220,life:.45,size:5}); zombies.forEach(o=>{if(!o.dead&&dist(o,z)<100){o.hp-=player.weapon.damage*.55; o.hitFlash=.12; if(o.hp<=0)killZombie(o)}})}
+  updateHud();
+}
+
+function damagePlayer(rawDmg,source){
+  if(!player||player.invuln>0)return;
+  if(Math.random()<player.dodge){floatText(player.x,player.y-28,'DODGE','#c4b5fd'); player.invuln=.25; return}
+  const dmg=Math.max(1,Math.round(rawDmg*(1-player.defense)));
+  player.hp-=dmg; player.invuln=.7;
+  if(source){const kb=ang(source,player); player.vx+=Math.cos(kb)*220; player.vy+=Math.sin(kb)*220; if(player.thorns>0&&!source.dead){source.hp-=player.thorns; floatText(source.x,source.y-source.r,'-'+player.thorns,'#f97316'); if(source.hp<=0)killZombie(source)}}
+  player.squash=1.3; player.stretch=.7; shake=12; spawnParticle(player.x,player.y,{count:10,color:player.classColor||'#7dff9a',speed:150,life:.4});
+  floatText(player.x,player.y-28,'-'+dmg,'#ff6b6b'); updateHud();
+  if(player.hp<=0){player.hp=0; spawnParticle(player.x,player.y,{count:40,color:'#4ade80',speed:250,life:.8,size:6}); endGame()}
+}
+
+function update(dt){
+  time+=dt; if(shake>0) shake=Math.max(0,shake-dt*28);
+  if(storyWalk){
+    storyGatePulse+=dt;
+    let mx=0,my=0; if(keys.KeyW||keys.ArrowUp)my--; if(keys.KeyS||keys.ArrowDown)my++; if(keys.KeyA||keys.ArrowLeft)mx--; if(keys.KeyD||keys.ArrowRight)mx++;
+    if(mx||my){const n=norm(mx,my); player.vx+=n.x*player.speed*8*dt; player.vy+=n.y*player.speed*8*dt; player.wobble+=dt*14} else player.wobble+=dt*4;
+    player.vx*=Math.pow(.0015,dt); player.vy*=Math.pow(.0015,dt);
+    const spd=len(player.vx,player.vy); if(spd>player.speed){player.vx=player.vx/spd*player.speed; player.vy=player.vy/spd*player.speed}
+    player.x=clamp(player.x+player.vx*dt,player.r,W-player.r);
+    player.y=clamp(player.y+player.vy*dt,H*0.45,H-player.r-20);
+    player.facing=mx>=0?0:Math.PI;
+    player.attackCd=Math.max(0,player.attackCd-dt); player.invuln=Math.max(0,player.invuln-dt);
+    player.squash+=(1-player.squash)*Math.min(1,dt*10); player.stretch+=(1-player.stretch)*Math.min(1,dt*10);
+    storyWalkX=player.x;
+    const gateX=Math.min(W-70, 120+storyWalkGoal*0.55);
+    if(player.x>=gateX-30){storyWalk=false; advanceStory(); return}
+    // ambient particles only
+    for(let i=particles.length-1;i>=0;i--){const p=particles[i]; p.life-=dt; p.x+=p.vx*dt; p.y+=p.vy*dt; if(p.gravity)p.vy+=p.gravity*dt; if(p.life<=0)particles.splice(i,1)}
+    for(let i=floatTexts.length-1;i>=0;i--){floatTexts[i].life-=dt; floatTexts[i].y-=30*dt; if(floatTexts[i].life<=0)floatTexts.splice(i,1)}
+    updateHud();
+    return;
+  }
+  if(waveSpawning&&(toSpawn>0||spawnQueue.length>0)){spawnAcc+=dt; const interval=Math.max(.22,.75-wave*.03); if(spawnAcc>=interval){spawnAcc=0; if(spawnQueue.length) spawnNext(); else if(toSpawn>0){toSpawn--; spawnNext()} if(toSpawn<=0&&!spawnQueue.length) waveSpawning=false}}
+  else if(!waveSpawning&&zombiesAlive<=0&&zombies.every(z=>z.dead)){waveTimer+=dt; if(waveTimer>1.6) beginWave(wave+1)}
+
+  if(player.multihitLeft>0&&player.attackCd<=player.weapon.cooldown*.35){player.multihitLeft--; doSwing(Math.atan2(mouse.y-player.y,mouse.x-player.x)+rand(-.2,.2),player.weapon,.85); player.attackCd=player.weapon.cooldown*.4}
+  if(player.weapon.ability==='aura'){player.auraTimer+=dt; if(player.auraTimer>.22){player.auraTimer=0; zombies.forEach(z=>{if(!z.dead&&dist(z,player)<90) hitZombie(z,player.weapon.damage*.4,ang(player,z),50)}); auras.push({x:player.x,y:player.y,r:90,life:.3,maxLife:.3})}}
+
+  let mx=0,my=0; if(keys.KeyW||keys.ArrowUp)my--; if(keys.KeyS||keys.ArrowDown)my++; if(keys.KeyA||keys.ArrowLeft)mx--; if(keys.KeyD||keys.ArrowRight)mx++;
+  if(mx||my){const n=norm(mx,my); player.vx+=n.x*player.speed*8*dt; player.vy+=n.y*player.speed*8*dt; player.wobble+=dt*14} else player.wobble+=dt*4;
+  player.vx*=Math.pow(.0015,dt); player.vy*=Math.pow(.0015,dt);
+  const spd=len(player.vx,player.vy); if(spd>player.speed){player.vx=player.vx/spd*player.speed; player.vy=player.vy/spd*player.speed}
+  player.x=clamp(player.x+player.vx*dt,player.r,W-player.r); player.y=clamp(player.y+player.vy*dt,player.r,H-player.r);
+  player.facing=Math.atan2(mouse.y-player.y,mouse.x-player.x);
+  player.attackCd=Math.max(0,player.attackCd-dt); player.invuln=Math.max(0,player.invuln-dt); player.chronosTimer=Math.max(0,player.chronosTimer-dt);
+  player.squash+=(1-player.squash)*Math.min(1,dt*10); player.stretch+=(1-player.stretch)*Math.min(1,dt*10);
+  if(player.regen>0&&player.hp<player.maxHp){player.hp=Math.min(player.maxHp,player.hp+player.regen*dt); updateHud()}
+
+  for(let i=swings.length-1;i>=0;i--){const s=swings[i]; s.life-=dt; s.x=player.x; s.y=player.y; if(s.life<=0){swings.splice(i,1);continue} zombies.forEach(z=>{if(z.dead||s.hit.has(z))return; if(dist(s,z)>s.range+z.r)return; const a=ang(s,z); let da=Math.abs(((a-s.angle+Math.PI)%(Math.PI*2))-Math.PI); if(da<=s.arc/2){s.hit.add(z); hitZombie(z,player.weapon.damage*s.dmgMul,a,player.weapon.knockback)}})}
+  for(let i=firePatches.length-1;i>=0;i--){const f=firePatches[i]; f.life-=dt; if(f.life<=0){firePatches.splice(i,1);continue} if(Math.random()<dt*8) spawnParticle(f.x+rand(-f.r*.6,f.r*.6),f.y+rand(-f.r*.6,f.r*.6),{count:1,color:Math.random()>.5?'#ff7a3d':'#fbbf24',speed:40,life:.4,size:3,gravity:-40}); zombies.forEach(z=>{if(!z.dead&&dist(z,f)<f.r+z.r)z.burn=Math.max(z.burn,.3)})}
+  for(let i=lightningBolts.length-1;i>=0;i--){lightningBolts[i].life-=dt; if(lightningBolts[i].life<=0)lightningBolts.splice(i,1)}
+  for(let i=beams.length-1;i>=0;i--){beams[i].life-=dt; if(beams[i].life<=0)beams.splice(i,1)}
+  for(let i=auras.length-1;i>=0;i--){auras[i].life-=dt; if(auras[i].life<=0)auras.splice(i,1)}
+  for(let i=stars.length-1;i>=0;i--){const s=stars[i]; s.life-=dt; const t=1-s.life/s.maxLife; s.x+=(s.tx-s.x)*Math.min(1,dt*8); s.y=s.ty-180*(1-t); if(s.life<=0){if(s.target&&!s.target.dead){hitZombie(s.target,s.dmg,ang(s,s.target),80); spawnParticle(s.tx,s.ty,{count:8,color:'#818cf8',speed:120,life:.3})} stars.splice(i,1)}}
+  for(let i=projectiles.length-1;i>=0;i--){const p=projectiles[i]; p.life-=dt; p.x+=p.vx*dt; p.y+=p.vy*dt; if(p.life<=0||p.x<-40||p.x>W+40||p.y<-40||p.y>H+40){projectiles.splice(i,1);continue} if(dist(p,player)<player.r+p.r){damagePlayer(p.dmg,null); spawnParticle(p.x,p.y,{count:6,color:p.color,speed:100,life:.3}); projectiles.splice(i,1)}}
+  for(let i=arrows.length-1;i>=0;i--){
+    const a=arrows[i]; a.life-=dt; a.x+=a.vx*dt; a.y+=a.vy*dt;
+    if(a.life<=0||a.x<-50||a.x>W+50||a.y<-50||a.y>H+50){arrows.splice(i,1);continue}
+    let remove=false;
+    for(const z of zombies){
+      if(z.dead||a.hit.has(z)) continue;
+      if(dist(a,z)<z.r+a.r){
+        a.hit.add(z);
+        const angHit=Math.atan2(a.vy,a.vx);
+        // temporarily apply arrow ability via weapon clone feel
+        const prevAb=player.weapon.ability; player.weapon.ability=a.ability||prevAb;
+        hitZombie(z,a.dmg,angHit,90);
+        player.weapon.ability=prevAb;
+        if(a.pierce>0) a.pierce--; else {remove=true; break}
+      }
+    }
+    if(remove){spawnParticle(a.x,a.y,{count:4,color:a.color,speed:80,life:.2,size:2}); arrows.splice(i,1)}
+  }
+
+  zombies.forEach(z=>{
+    if(z.dead)return;
+    const ai=z.ai||z.type;
+    z.wobble+=dt*(ai==='runner'||ai==='stalker'||ai==='scrapling'?10:5);
+    z.hitFlash=Math.max(0,z.hitFlash-dt); z.slow=Math.max(0,z.slow-dt); z.stun=Math.max(0,z.stun-dt); z.attackCd=Math.max(0,z.attackCd-dt); z.specialCd=Math.max(0,z.specialCd-dt);
+    if(player.chronosTimer>0&&dist(z,player)<210) z.slow=Math.max(z.slow,.5);
+    if(z.burn>0){z.burn-=dt; z.hp-=18*dt; if(z.hp<=0)killZombie(z)}
+    if(z.poison>0){z.poison-=dt; z.hp-=28*dt; if(z.hp<=0)killZombie(z)}
+    if(z.bleed>0){z.bleed-=dt; z.hp-=16*z.bleed*dt; if(z.hp<=0)killZombie(z)}
+
+    if(ai==='archer'&&z.specialCd<=0&&dist(z,player)<420){z.specialCd=Math.max(1.1,2-wave*.05); const a=ang(z,player),sp=220+wave*8; projectiles.push({x:z.x,y:z.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,r:5,dmg:z.dmg,life:3,color:'#e7e5e4',kind:'bone'})}
+    if(ai==='stalker'){z.phase+=dt; z.alpha=.25+Math.abs(Math.sin(z.phase*2))*.5; if(z.specialCd<=0&&dist(z,player)>80){z.specialCd=2.8; const a=ang(z,player); z.x+=Math.cos(a)*90; z.y+=Math.sin(a)*90; spawnParticle(z.x,z.y,{count:12,color:'#818cf8',speed:100,life:.35}); z.alpha=.9}}
+    if(ai==='golem'&&z.specialCd<=0){z.specialCd=3.5; spawnParticle(z.x,z.y,{count:20,color:'#94a3b8',speed:200,life:.4,size:5}); shake=Math.max(shake,8); if(dist(z,player)<110) damagePlayer(Math.round(z.dmg*.8),z)}
+    if(ai==='warden'&&z.specialCd<=0){z.specialCd=Math.max(1.4,2.4-wave*.04); for(let i=0;i<3;i++){const a=ang(z,player)+rand(-.35,.35),sp=160+wave*5; projectiles.push({x:z.x,y:z.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,r:8,dmg:Math.round(z.dmg*.7),life:4,color:'#7c3aed',kind:'void'})}}
+    if(ai==='ashfiend'&&z.specialCd<=0){z.specialCd=1.5; firePatches.push({x:z.x,y:z.y,r:36,life:1.6,maxLife:1.6})}
+    if(ai==='cryospawn'&&z.specialCd<=0){z.specialCd=2.2; if(dist(z,player)<130){player.vx*=.4; player.vy*=.4; floatText(player.x,player.y-20,'CHILLED','#7dd3fc')}}
+    if(ai==='hexwraith'&&z.specialCd<=0&&dist(z,player)<400){z.specialCd=1.7; const a=ang(z,player),sp=200+wave*6; projectiles.push({x:z.x,y:z.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,r:7,dmg:Math.round(z.dmg*.85),life:3.5,color:'#c084fc',kind:'void'})}
+    if(ai==='fungoid'&&z.specialCd<=0){z.specialCd=2.4; if(dist(z,player)<70) damagePlayer(Math.round(z.dmg*.4),z); spawnParticle(z.x,z.y,{count:14,color:'#84cc16',speed:70,life:.5})}
+    if(ai==='razortusk'&&z.specialCd<=0){z.specialCd=3; const a=ang(z,player); z.vx+=Math.cos(a)*420; z.vy+=Math.sin(a)*420}
+    if(ai==='clockwork'&&z.specialCd<=0){z.specialCd=2.6; for(let i=0;i<8;i++){const a=i/8*Math.PI*2; projectiles.push({x:z.x,y:z.y,vx:Math.cos(a)*150,vy:Math.sin(a)*150,r:5,dmg:Math.round(z.dmg*.55),life:2.5,color:'#fbbf24',kind:'bone'})}}
+    if(ai==='bloodooze'&&z.specialCd<=0){z.specialCd=2; firePatches.push({x:z.x,y:z.y,r:40,life:2,maxLife:2})}
+    if(ai==='stormbrute'&&z.specialCd<=0){z.specialCd=2.1; chainLightning(z,z.dmg*.5); lightningBolts.push({x1:z.x,y1:z.y,x2:player.x,y2:player.y,life:.2}); if(dist(z,player)<180) damagePlayer(Math.round(z.dmg*.6),z)}
+    if(ai==='voidemperor'&&z.specialCd<=0){z.specialCd=Math.max(1.2,2-wave*.03); for(let i=0;i<5;i++){const a=ang(z,player)+rand(-.5,.5),sp=170+wave*4; projectiles.push({x:z.x,y:z.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,r:9,dmg:Math.round(z.dmg*.75),life:4,color:'#7c3aed',kind:'void'})} const pull=ang(player,z); player.vx+=Math.cos(pull)*140; player.vy+=Math.sin(pull)*140}
+
+    if(z.stun>0){z.vx*=.2; z.vy*=.2; return}
+    let targetX=player.x,targetY=player.y;
+    if(ai==='archer'||ai==='hexwraith'||ai==='clockwork'){const d=dist(z,player); if(d<180){const away=ang(player,z); targetX=z.x+Math.cos(away)*50; targetY=z.y+Math.sin(away)*50}}
+    const a=Math.atan2(targetY-z.y,targetX-z.x); const slowMul=z.slow>0?.45:1; const targetSpd=z.speed*slowMul;
+    z.vx+=Math.cos(a)*targetSpd*3*dt; z.vy+=Math.sin(a)*targetSpd*3*dt; z.vx*=Math.pow(.02,dt); z.vy*=Math.pow(.02,dt);
+    const zs=len(z.vx,z.vy); if(zs>targetSpd){z.vx=z.vx/zs*targetSpd; z.vy=z.vy/zs*targetSpd}
+    z.x+=z.vx*dt; z.y+=z.vy*dt;
+    if(dist(z,player)<z.r+player.r-4&&z.attackCd<=0){z.attackCd=ai==='golem'?.9:.6; damagePlayer(z.dmg,z)}
+  });
+
+  for(let i=0;i<zombies.length;i++){const a=zombies[i]; if(a.dead)continue; for(let j=i+1;j<zombies.length;j++){const b=zombies[j]; if(b.dead)continue; const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.01,minD=(a.r+b.r)*.85; if(d<minD){const push=(minD-d)*.5,nx=dx/d,ny=dy/d; a.x-=nx*push; a.y-=ny*push; b.x+=nx*push; b.y+=ny*push}}}
+  zombies=zombies.filter(z=>!z.dead);
+  for(let i=particles.length-1;i>=0;i--){const p=particles[i]; p.life-=dt; p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=(p.gravity||0)*dt; p.vx*=.98; p.vy*=.98; if(p.life<=0)particles.splice(i,1)}
+  for(let i=floatTexts.length-1;i>=0;i--){const f=floatTexts[i]; f.life-=dt; f.y+=f.vy*dt; if(f.life<=0)floatTexts.splice(i,1)}
+  for(let i=coinsDrop.length-1;i>=0;i--){const c=coinsDrop[i]; c.life-=dt; c.y+=c.vy*dt; c.vy+=200*dt; if(c.life<=0)coinsDrop.splice(i,1)}
+}
+
+function shade(hex,amt){const c=hex.replace('#',''); const full=c.length===3?c.split('').map(ch=>ch+ch).join(''):c; const n=parseInt(full,16); return `rgb(${clamp(((n>>16)&255)+amt,0,255)},${clamp(((n>>8)&255)+amt,0,255)},${clamp((n&255)+amt,0,255)})`}
+function hexAlpha(hex,a){if(hex.startsWith('rgb'))return hex; const c=hex.replace('#',''); const full=c.length===3?c.split('').map(ch=>ch+ch).join(''):c; const n=parseInt(full,16); return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`}
+
+function drawStoryPath(){
+  const gateX=Math.min(W-70, 120+storyWalkGoal*0.55);
+  const pathY=H*0.62;
+  ctx.fillStyle='rgba(255,255,255,.06)';
+  ctx.fillRect(0,pathY-28,W,56);
+  ctx.strokeStyle='rgba(125,255,154,.25)'; ctx.lineWidth=2; ctx.setLineDash([10,8]);
+  ctx.beginPath(); ctx.moveTo(40,pathY); ctx.lineTo(gateX,pathY); ctx.stroke(); ctx.setLineDash([]);
+  const pulse=0.65+Math.sin(storyGatePulse*4)*0.35;
+  ctx.save(); ctx.translate(gateX,pathY);
+  ctx.fillStyle=`rgba(125,255,154,${0.15*pulse})`; ctx.beginPath(); ctx.arc(0,0,42,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle=`rgba(186,230,253,${pulse})`; ctx.lineWidth=4;
+  ctx.strokeRect(-18,-40,36,80);
+  ctx.fillStyle='#d1ffdc'; ctx.font='700 14px Fredoka,sans-serif'; ctx.textAlign='center';
+  ctx.fillText('GATE',0,-50);
+  ctx.fillStyle='#9fd4b0'; ctx.font='600 12px Fredoka,sans-serif';
+  ctx.fillText(storyNode?.title||'Walk',0,58);
+  ctx.restore();
+}
+
+function drawBackground(){
+  const playing=state==='playing'||state==='paused';
+  const th=playing?world().theme:'moss';
+  const pals={moss:['#0a1610','#12261a','#0d1f14','#3d8b5f','rgba(220,255,230,.35)'],abyss:['#12081f','#1a0b2e','#0d0618','#7c3aed','rgba(180,140,255,.4)'],ember:['#1a0a06','#2a1208','#140805','#ea580c','rgba(251,146,60,.35)'],frost:['#07141f','#0c2233','#061018','#38bdf8','rgba(125,211,252,.4)'],storm:['#121008','#1f1a0a','#0e0c06','#eab308','rgba(253,224,71,.35)'],verdant:['#08140a','#102816','#06100a','#65a30d','rgba(163,230,53,.35)'],celestial:['#100818','#1a1030','#0a0614','#a78bfa','rgba(251,191,36,.4)'],shadow:['#0b1018','#151c28','#080c12','#64748b','rgba(148,163,184,.35)'],crystal:['#06141c','#0c2430','#041018','#22d3ee','rgba(103,232,249,.4)'],bone:['#141210','#221e1a','#0e0c0a','#a8a29e','rgba(231,229,228,.35)'],mirage:['#1a1206','#2a1c08','#120c04','#f59e0b','rgba(251,191,36,.4)'],nether:['#1a0610','#2a0a18','#10040a','#f43f5e','rgba(244,63,94,.4)'],aether:['#071420','#0e2438','#061018','#38bdf8','rgba(186,230,253,.4)'],tidal:['#041820','#0a2a38','#031018','#22d3ee','rgba(56,189,248,.4)'],blight:['#0c1808','#1a2c10','#081208','#84cc16','rgba(163,230,53,.35)'],forge:['#1a0c06','#2a1408','#120805','#fb923c','rgba(249,115,22,.4)'],omega:['#14081c','#220e30','#0c0614','#e879f9','rgba(232,121,249,.45)']};
+  const pal=pals[th]||pals.moss;
+  const g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,pal[0]); g.addColorStop(.45,pal[1]); g.addColorStop(1,pal[2]);
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  ctx.save();
+  for(let i=0;i<50;i++){
+    const x=(i*137.5+time*12)%W, y=(i*97.3+time*(th==='tidal'||th==='aether'?18:6))%H;
+    ctx.globalAlpha=.08; ctx.fillStyle=pal[3];
+    if(th==='frost'||th==='celestial'||th==='aether'||th==='omega'||th==='abyss'){ctx.beginPath(); ctx.arc(x,y,1.5,0,Math.PI*2); ctx.fill()}
+    else if(th==='ember'||th==='forge'||th==='nether'){ctx.beginPath(); ctx.arc(x,y,2,0,Math.PI*2); ctx.fill()}
+    else {ctx.strokeStyle=pal[3]; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x-3,y-8); ctx.moveTo(x,y); ctx.lineTo(x+3,y-7); ctx.stroke()}
+  }
+  ctx.restore();
+  const moonX=W*.82,moonY=H*.14;
+  const glow=ctx.createRadialGradient(moonX,moonY,10,moonX,moonY,130); glow.addColorStop(0,pal[4]); glow.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=glow; ctx.beginPath(); ctx.arc(moonX,moonY,130,0,Math.PI*2); ctx.fill();
+  if(th==='abyss'||th==='omega'){
+    const bh=ctx.createRadialGradient(moonX,moonY,4,moonX,moonY,36);
+    bh.addColorStop(0,'#000'); bh.addColorStop(.55,th==='omega'?'#86198f':'#4c1d95'); bh.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=bh; ctx.beginPath(); ctx.arc(moonX,moonY,36,0,Math.PI*2); ctx.fill();
+  } else if(th==='ember'||th==='forge'){
+    ctx.fillStyle='#fb923c'; ctx.beginPath(); ctx.arc(moonX,moonY,30,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#fef08a'; ctx.beginPath(); ctx.arc(moonX-4,moonY-4,12,0,Math.PI*2); ctx.fill();
+  } else if(th==='frost'){
+    ctx.fillStyle='#e0f2fe'; ctx.beginPath(); ctx.arc(moonX,moonY,26,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='rgba(125,211,252,.7)'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(moonX,moonY,34,0,Math.PI*2); ctx.stroke();
+  } else if(th==='celestial'){
+    ctx.fillStyle='#fde68a'; ctx.beginPath(); ctx.arc(moonX,moonY,22,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='rgba(251,191,36,.5)'; ctx.lineWidth=2; ctx.beginPath(); ctx.ellipse(moonX,moonY,48,14,0.4,0,Math.PI*2); ctx.stroke();
+  } else if(th==='tidal'){
+    ctx.fillStyle='#67e8f9'; ctx.globalAlpha=.5; ctx.beginPath(); ctx.arc(moonX,moonY,28,0,Math.PI*2); ctx.fill(); ctx.globalAlpha=1;
+  } else if(th==='mirage'){
+    ctx.fillStyle='#fbbf24'; ctx.beginPath(); ctx.arc(moonX,moonY,26,0,Math.PI*2); ctx.fill();
+  } else if(th==='nether'){
+    ctx.fillStyle='#fb7185'; ctx.beginPath(); ctx.arc(moonX,moonY,24,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#f43f5e'; ctx.beginPath(); ctx.moveTo(moonX,moonY-38); ctx.lineTo(moonX+10,moonY-18); ctx.lineTo(moonX-10,moonY-18); ctx.fill();
+  } else {
+    ctx.fillStyle='#e8ffe8'; ctx.beginPath(); ctx.arc(moonX,moonY,28,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=pal[0]; ctx.beginPath(); ctx.arc(moonX+10,moonY-4,24,0,Math.PI*2); ctx.fill();
+  }
+  drawDecos(th);
+}
+
+function drawDecos(th){
+  if(!decos) return;
+  decos.forEach(d=>{
+    ctx.save(); ctx.translate(d.x,d.y+(d.tw?Math.sin(time*(d.tw||1)+d.ph)*4:0));
+    if(d.lean) ctx.rotate(d.lean);
+    const k=d.kind, s=d.s;
+    if(k==='grave'){ctx.fillStyle='rgba(70,85,75,.55)'; ctx.beginPath(); ctx.moveTo(-10,14); ctx.lineTo(-10,-8); ctx.quadraticCurveTo(-10,-22,0,-22); ctx.quadraticCurveTo(10,-22,10,-8); ctx.lineTo(10,14); ctx.closePath(); ctx.fill()}
+    else if(k==='cross'){ctx.fillStyle='rgba(90,100,90,.45)'; ctx.fillRect(-2,-18,4,28); ctx.fillRect(-10,-10,20,4)}
+    else if(k==='bush'){ctx.fillStyle=hsla(,35%,22%,.7); ctx.beginPath(); ctx.ellipse(0,4,s*.9,s*.45,0,0,Math.PI*2); ctx.fill(); ctx.fillStyle=hsla(,40%,28%,.85); ctx.beginPath(); ctx.arc(-s*.35,0,s*.4,0,Math.PI*2); ctx.arc(s*.3,-2,s*.45,0,Math.PI*2); ctx.arc(0,-s*.25,s*.38,0,Math.PI*2); ctx.fill()}
+    else if(k==='star'){ctx.globalAlpha=.35+Math.sin(time*3+d.ph)*.25; ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(0,0,s,0,Math.PI*2); ctx.fill()}
+    else if(k==='hole'){const bh=ctx.createRadialGradient(0,0,2,0,0,s); bh.addColorStop(0,'#000'); bh.addColorStop(.45,th==='omega'?'#86198f':'#4c1d95'); bh.addColorStop(1,'rgba(0,0,0,0)'); ctx.fillStyle=bh; ctx.beginPath(); ctx.arc(0,0,s,0,Math.PI*2); ctx.fill(); ctx.strokeStyle='rgba(167,139,250,.35)'; ctx.beginPath(); ctx.ellipse(0,0,s*1.15,s*.35,time*.2+d.ph,0,Math.PI*2); ctx.stroke()}
+    else if(k==='rift'){ctx.strokeStyle='rgba(167,139,250,.4)'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(-s*.5,0); ctx.quadraticCurveTo(0,-s*.3,s*.5,0); ctx.quadraticCurveTo(0,s*.3,-s*.5,0); ctx.stroke()}
+    else if(k==='rock'){ctx.fillStyle='#3f2a1e'; ctx.beginPath(); ctx.moveTo(-s*.6,s*.2); ctx.lineTo(-s*.3,-s*.4); ctx.lineTo(s*.4,-s*.3); ctx.lineTo(s*.6,s*.25); ctx.closePath(); ctx.fill(); ctx.fillStyle='rgba(249,115,22,.35)'; ctx.beginPath(); ctx.arc(0,0,s*.2,0,Math.PI*2); ctx.fill()}
+    else if(k==='ember'){ctx.globalAlpha=.5+Math.sin(time*5+d.ph)*.3; ctx.fillStyle='#fb923c'; ctx.beginPath(); ctx.arc(0,0,s,0,Math.PI*2); ctx.fill()}
+    else if(k==='crack'){ctx.strokeStyle='rgba(234,88,12,.45)'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(-s*.5,0); ctx.lineTo(-s*.1,-s*.15); ctx.lineTo(s*.2,s*.1); ctx.lineTo(s*.5,-s*.05); ctx.stroke()}
+    else if(k==='ice'){ctx.fillStyle='rgba(186,230,253,.45)'; ctx.beginPath(); ctx.moveTo(0,-s); ctx.lineTo(s*.45,s*.2); ctx.lineTo(0,s*.5); ctx.lineTo(-s*.45,s*.2); ctx.closePath(); ctx.fill(); ctx.strokeStyle='rgba(224,242,254,.7)'; ctx.stroke()}
+    else if(k==='flake'){ctx.globalAlpha=.4; ctx.strokeStyle='#e0f2fe'; ctx.lineWidth=1; for(let i=0;i<3;i++){ctx.beginPath(); ctx.moveTo(0,-s); ctx.lineTo(0,s); ctx.stroke(); ctx.rotate(Math.PI/3)}}
+    else if(k==='pine'){ctx.fillStyle='#14532d'; ctx.beginPath(); ctx.moveTo(0,-s); ctx.lineTo(s*.55,s*.2); ctx.lineTo(-s*.55,s*.2); ctx.closePath(); ctx.fill(); ctx.fillStyle='#78350f'; ctx.fillRect(-3,s*.15,6,s*.35)}
+    else if(k==='peak'){ctx.fillStyle='#1c1917'; ctx.beginPath(); ctx.moveTo(-s*.7,s*.4); ctx.lineTo(0,-s*.7); ctx.lineTo(s*.7,s*.4); ctx.closePath(); ctx.fill(); ctx.fillStyle='rgba(253,224,71,.25)'; ctx.beginPath(); ctx.moveTo(-s*.15,-s*.2); ctx.lineTo(0,-s*.7); ctx.lineTo(s*.15,-s*.2); ctx.fill()}
+    else if(k==='cloud'){ctx.fillStyle=th==='aether'?'rgba(186,230,253,.35)':'rgba(250,250,250,.2)'; ctx.beginPath(); ctx.arc(-s*.3,0,s*.35,0,Math.PI*2); ctx.arc(s*.25,-4,s*.4,0,Math.PI*2); ctx.arc(0,-s*.2,s*.38,0,Math.PI*2); ctx.fill()}
+    else if(k==='boltmark'){ctx.strokeStyle='rgba(253,224,71,.35)'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(-4,-s*.5); ctx.lineTo(2,0); ctx.lineTo(-6,0); ctx.lineTo(4,s*.5); ctx.stroke()}
+    else if(k==='mushroom'){ctx.fillStyle='#a8a29e'; ctx.fillRect(-3,0,6,s*.6); ctx.fillStyle=hsla(,50%,40%,.85); ctx.beginPath(); ctx.ellipse(0,0,s*.55,s*.35,0,Math.PI,0); ctx.fill()}
+    else if(k==='vine'){ctx.strokeStyle='rgba(74,222,128,.4)'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(0,-s*.5); ctx.quadraticCurveTo(s*.3,0,0,s*.5); ctx.stroke()}
+    else if(k==='spore'){ctx.globalAlpha=.35; ctx.fillStyle='#a3e635'; ctx.beginPath(); ctx.arc(0,0,s,0,Math.PI*2); ctx.fill()}
+    else if(k==='planet'){ctx.fillStyle=hsla(,60%,50%,.7); ctx.beginPath(); ctx.arc(0,0,s*.45,0,Math.PI*2); ctx.fill(); ctx.strokeStyle='rgba(255,255,255,.3)'; ctx.beginPath(); ctx.ellipse(0,0,s*.8,s*.2,0.3,0,Math.PI*2); ctx.stroke()}
+    else if(k==='ring'){ctx.strokeStyle='rgba(251,191,36,.35)'; ctx.lineWidth=2; ctx.beginPath(); ctx.ellipse(0,0,s*.7,s*.22,time*.15+d.ph,0,Math.PI*2); ctx.stroke()}
+    else if(k==='reed'){ctx.strokeStyle='rgba(100,116,139,.55)'; ctx.lineWidth=2; for(let i=-1;i<=1;i++){ctx.beginPath(); ctx.moveTo(i*6,s*.4); ctx.quadraticCurveTo(i*6+Math.sin(time+d.ph)*4,-s*.2,i*4,-s*.5); ctx.stroke()}}
+    else if(k==='mist'){ctx.globalAlpha=.12; ctx.fillStyle='#94a3b8'; ctx.beginPath(); ctx.ellipse(0,0,s,s*.4,0,0,Math.PI*2); ctx.fill()}
+    else if(k==='stump'){ctx.fillStyle='#44403c'; ctx.fillRect(-s*.35,-s*.1,s*.7,s*.5); ctx.fillStyle='#57534e'; ctx.beginPath(); ctx.ellipse(0,-s*.1,s*.38,s*.15,0,0,Math.PI*2); ctx.fill()}
+    else if(k==='crystal'){ctx.fillStyle=hsla(,70%,55%,.55); ctx.beginPath(); ctx.moveTo(0,-s); ctx.lineTo(s*.35,s*.15); ctx.lineTo(0,s*.4); ctx.lineTo(-s*.35,s*.15); ctx.closePath(); ctx.fill(); ctx.strokeStyle='rgba(224,242,254,.5)'; ctx.stroke()}
+    else if(k==='shard'){ctx.fillStyle='rgba(103,232,249,.4)'; ctx.beginPath(); ctx.moveTo(0,-s); ctx.lineTo(s*.3,s); ctx.lineTo(-s*.3,s); ctx.fill()}
+    else if(k==='geode'){ctx.fillStyle='#334155'; ctx.beginPath(); ctx.arc(0,0,s*.5,0,Math.PI*2); ctx.fill(); ctx.fillStyle='rgba(167,139,250,.5)'; ctx.beginPath(); ctx.arc(0,0,s*.25,0,Math.PI*2); ctx.fill()}
+    else if(k==='skull'){ctx.fillStyle='#e7e5e4'; ctx.beginPath(); ctx.ellipse(0,-2,s*.45,s*.4,0,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#1c1917'; ctx.beginPath(); ctx.arc(-s*.18,-2,s*.1,0,Math.PI*2); ctx.arc(s*.18,-2,s*.1,0,Math.PI*2); ctx.fill(); ctx.fillRect(-s*.15,s*.15,s*.3,s*.2)}
+    else if(k==='rib'){ctx.strokeStyle='rgba(231,229,228,.45)'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(0,0,s*.45,-1,1); ctx.stroke()}
+    else if(k==='bonepile'){ctx.fillStyle='rgba(214,211,209,.5)'; ctx.beginPath(); ctx.ellipse(0,4,s*.7,s*.3,0,0,Math.PI*2); ctx.fill(); ctx.fillRect(-s*.5,-2,s,5); ctx.fillRect(-s*.2,-10,s*.35,12)}
+    else if(k==='dune'){ctx.fillStyle='rgba(180,120,40,.25)'; ctx.beginPath(); ctx.ellipse(0,0,s,s*.28,0,0,Math.PI*2); ctx.fill()}
+    else if(k==='cactus'){ctx.fillStyle='#4d7c0f'; ctx.fillRect(-5,-s*.6,10,s); ctx.fillRect(-18,-s*.2,14,6); ctx.fillRect(5,-s*.35,14,6)}
+    else if(k==='mirageorb'){ctx.globalAlpha=.35+Math.sin(time*2+d.ph)*.2; ctx.strokeStyle='#fde68a'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(0,0,s*.4,0,Math.PI*2); ctx.stroke()}
+    else if(k==='heat'){ctx.globalAlpha=.08; ctx.strokeStyle='#fb923c'; ctx.beginPath(); ctx.ellipse(0,0,s,s*.3,Math.sin(time+d.ph)*.2,0,Math.PI*2); ctx.stroke()}
+    else if(k==='throne'){ctx.fillStyle='#7f1d1d'; ctx.fillRect(-s*.4,0,s*.8,s*.7); ctx.fillRect(-s*.55,-s*.3,s*.25,s); ctx.fillRect(s*.3,-s*.3,s*.25,s); ctx.fillStyle='#f43f5e'; ctx.beginPath(); ctx.moveTo(0,-s*.5); ctx.lineTo(8,-s*.15); ctx.lineTo(-8,-s*.15); ctx.fill()}
+    else if(k==='pillar'){ctx.fillStyle='rgba(127,29,29,.55)'; ctx.fillRect(-s*.15,-s*.6,s*.3,s*1.1); ctx.fillStyle='rgba(244,63,94,.35)'; ctx.fillRect(-s*.2,-s*.65,s*.4,8)}
+    else if(k==='bloodpool'){ctx.fillStyle='rgba(159,18,57,.4)'; ctx.beginPath(); ctx.ellipse(0,0,s*.7,s*.3,0,0,Math.PI*2); ctx.fill()}
+    else if(k==='crownbit'){ctx.fillStyle='rgba(251,191,36,.45)'; ctx.beginPath(); ctx.moveTo(-s*.4,s*.2); ctx.lineTo(-s*.2,-s*.3); ctx.lineTo(0,s*.05); ctx.lineTo(s*.2,-s*.3); ctx.lineTo(s*.4,s*.2); ctx.fill()}
+    else if(k==='island'){ctx.fillStyle='rgba(100,116,139,.4)'; ctx.beginPath(); ctx.ellipse(0,8,s*.7,s*.25,0,0,Math.PI*2); ctx.fill(); ctx.fillStyle='rgba(74,222,128,.3)'; ctx.beginPath(); ctx.ellipse(0,0,s*.45,s*.2,0,0,Math.PI*2); ctx.fill()}
+    else if(k==='wind'){ctx.strokeStyle='rgba(186,230,253,.3)'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(-s*.5,0); ctx.quadraticCurveTo(0,-s*.25,s*.5,0); ctx.stroke()}
+    else if(k==='coral'){ctx.strokeStyle=hsla(,70%,55%,.6); ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(0,s*.4); ctx.lineTo(0,-s*.2); ctx.moveTo(0,-s*.05); ctx.lineTo(-s*.35,-s*.35); ctx.moveTo(0,0); ctx.lineTo(s*.35,-s*.3); ctx.stroke()}
+    else if(k==='bubble'){ctx.globalAlpha=.35; ctx.strokeStyle='#67e8f9'; ctx.beginPath(); ctx.arc(0,0,s,0,Math.PI*2); ctx.stroke(); ctx.fillStyle='rgba(255,255,255,.25)'; ctx.beginPath(); ctx.arc(-s*.25,-s*.25,s*.25,0,Math.PI*2); ctx.fill()}
+    else if(k==='wreck'){ctx.fillStyle='rgba(120,80,40,.45)'; ctx.fillRect(-s*.6,-s*.1,s*1.2,s*.25); ctx.fillRect(-s*.5,-s*.5,8,s*.5); ctx.fillRect(s*.3,-s*.4,8,s*.4)}
+    else if(k==='kelp'){ctx.strokeStyle='rgba(22,101,52,.55)'; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(0,s*.5); ctx.quadraticCurveTo(Math.sin(time+d.ph)*10,0,0,-s*.5); ctx.stroke()}
+    else if(k==='hive'){ctx.fillStyle='rgba(77,124,15,.55)'; ctx.beginPath(); ctx.ellipse(0,0,s*.6,s*.75,0,0,Math.PI*2); ctx.fill(); ctx.fillStyle='rgba(20,40,10,.5)'; for(let i=0;i<5;i++){ctx.beginPath(); ctx.arc((i%3-1)*s*.25,(Math.floor(i/3)-.5)*s*.3,s*.1,0,Math.PI*2); ctx.fill()}}
+    else if(k==='cyst'){ctx.fillStyle='rgba(163,230,53,.4)'; ctx.beginPath(); ctx.arc(0,0,s*.45,0,Math.PI*2); ctx.fill(); ctx.strokeStyle='rgba(236,252,203,.4)'; ctx.stroke()}
+    else if(k==='anvil'){ctx.fillStyle='#57534e'; ctx.fillRect(-s*.5,0,s,s*.25); ctx.fillRect(-s*.2,-s*.35,s*.4,s*.4); ctx.fillRect(-s*.35,-s*.45,s*.7,s*.15)}
+    else if(k==='lava'){ctx.fillStyle='rgba(234,88,12,.4)'; ctx.beginPath(); ctx.ellipse(0,0,s*.7,s*.28,0,0,Math.PI*2); ctx.fill(); ctx.fillStyle='rgba(253,224,71,.35)'; ctx.beginPath(); ctx.ellipse(0,-2,s*.35,s*.12,0,0,Math.PI*2); ctx.fill()}
+    else if(k==='gear'){ctx.strokeStyle='rgba(251,191,36,.45)'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(0,0,s*.4,0,Math.PI*2); ctx.stroke(); for(let i=0;i<6;i++){const a=i/6*Math.PI*2+time*.5+d.ph; ctx.beginPath(); ctx.moveTo(Math.cos(a)*s*.35,Math.sin(a)*s*.35); ctx.lineTo(Math.cos(a)*s*.55,Math.sin(a)*s*.55); ctx.stroke()}}
+    else if(k==='spark'){ctx.globalAlpha=.5+Math.sin(time*8+d.ph)*.4; ctx.fillStyle='#fde047'; ctx.beginPath(); ctx.arc(0,0,s,0,Math.PI*2); ctx.fill()}
+    else if(k==='fractal'){ctx.strokeStyle='rgba(232,121,249,.4)'; ctx.lineWidth=2; for(let i=0;i<3;i++){ctx.beginPath(); ctx.arc(0,0,s*(.25+i*.2),time+d.ph+i,time+d.ph+i+4); ctx.stroke()}}
+    else if(k==='glyph'){ctx.strokeStyle='rgba(240,171,252,.4)'; ctx.lineWidth=2; ctx.strokeRect(-s*.35,-s*.35,s*.7,s*.7); ctx.beginPath(); ctx.moveTo(0,-s*.25); ctx.lineTo(0,s*.25); ctx.moveTo(-s*.25,0); ctx.lineTo(s*.25,0); ctx.stroke()}
+    ctx.restore();
+  });
+}
+
+function drawPlayer(){
+  if(!player)return; const p=player; const bounce=Math.sin(p.wobble)*(len(p.vx,p.vy)>20?3.5:1.8);
+  const sx=p.stretch*(1+Math.sin(p.wobble*.5)*.05), sy=p.squash*(1-Math.sin(p.wobble*.5)*.05);
+  ctx.save(); ctx.translate(p.x,p.y+bounce);
+  // soft ground shadow
+  ctx.fillStyle='rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(0,p.r*.95,p.r*1.05*sx,p.r*.32,0,0,Math.PI*2); ctx.fill();
+  ctx.scale(sx,sy);
+  // armor ring / class aura
+  ctx.strokeStyle=hexAlpha(p.classColor||'#4ade80',.55); ctx.lineWidth=5; ctx.beginPath(); ctx.ellipse(0,2,p.r+6,p.r*.9+4,0,0,Math.PI*2); ctx.stroke();
+  if(p.armor&&p.armor.id!=='leaf'){ctx.strokeStyle=hexAlpha(p.armor.color,.7); ctx.lineWidth=3; ctx.beginPath(); ctx.ellipse(0,0,p.r+3,p.r*.88+3,0,0,Math.PI*2); ctx.stroke()}
+  // gelatin body — tinted by current world theme
+  const th=(state==='playing'||state==='paused')?(world().theme):'moss';
+  const slimeCore=p.classColor||'#4ade80';
+  const themeTint={moss:'#14532d',abyss:'#2e1065',ember:'#7c2d12',frost:'#0c4a6e',storm:'#713f12',verdant:'#14532d',celestial:'#4c1d95',shadow:'#1e293b',crystal:'#155e75',bone:'#44403c',mirage:'#78350f',nether:'#881337',aether:'#0c4a6e',tidal:'#164e63',blight:'#365314',forge:'#7c2d12',omega:'#701a75'}[th]||'#14532d';
+  const body=ctx.createRadialGradient(-10,-12,3,0,2,p.r*1.35); body.addColorStop(0,'#eafff0'); body.addColorStop(.3,slimeCore); body.addColorStop(.7,shade(slimeCore,-20)); body.addColorStop(1,themeTint);
+  ctx.fillStyle=body; ctx.beginPath(); ctx.ellipse(0,0,p.r*1.05,p.r*.92,0,0,Math.PI*2); ctx.fill();
+  // world flair on slime
+  if(th==='abyss'||th==='omega'){ctx.strokeStyle='rgba(167,139,250,.45)'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(0,0,p.r+8,0,Math.PI*2); ctx.stroke()}
+  if(th==='ember'||th==='forge'){ctx.fillStyle='rgba(251,146,60,.35)'; ctx.beginPath(); ctx.arc(-6,-p.r-2,4,0,Math.PI*2); ctx.arc(8,-p.r,3,0,Math.PI*2); ctx.fill()}
+  if(th==='frost'){ctx.strokeStyle='rgba(186,230,253,.55)'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(0,0,p.r+6,0,Math.PI*2); ctx.stroke()}
+  if(th==='crystal'){ctx.fillStyle='rgba(103,232,249,.35)'; ctx.beginPath(); ctx.moveTo(0,-p.r-6); ctx.lineTo(5,-p.r+2); ctx.lineTo(-5,-p.r+2); ctx.fill()}
+  if(th==='tidal'){ctx.strokeStyle='rgba(103,232,249,.35)'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(-p.r*.3,0,5,0,Math.PI*2); ctx.arc(p.r*.4,4,3,0,Math.PI*2); ctx.stroke()}
+  if(th==='bone'){ctx.strokeStyle='rgba(231,229,228,.4)'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(0,0,p.r+5,0,Math.PI*2); ctx.stroke()}
+  if(th==='nether'){ctx.fillStyle='rgba(244,63,94,.45)'; ctx.beginPath(); ctx.moveTo(0,-p.r-8); ctx.lineTo(5,-p.r); ctx.lineTo(-5,-p.r); ctx.fill()}
+  ctx.globalAlpha=.9; ctx.beginPath(); ctx.ellipse(-p.r*.5,p.r*.38,8,10,-.25,0,Math.PI*2); ctx.ellipse(p.r*.48,p.r*.42,7,9,.3,0,Math.PI*2); ctx.ellipse(0,p.r*.55,9,7,0,0,Math.PI*2); ctx.fill(); ctx.globalAlpha=1;
+  // inner core glow
+  ctx.fillStyle='rgba(255,255,255,.18)'; ctx.beginPath(); ctx.ellipse(0,-2,p.r*.45,p.r*.35,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.55)'; ctx.beginPath(); ctx.ellipse(-8,-11,11,7,-.55,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.22)'; ctx.beginPath(); ctx.ellipse(7,-7,5.5,3.5,.35,0,Math.PI*2); ctx.fill();
+  if(p.invuln>0&&Math.floor(p.invuln*20)%2===0) ctx.globalAlpha=.4;
+  const look=norm(mouse.x-p.x,mouse.y-p.y); const ex=look.x*3.5, ey=look.y*2.5;
+  ctx.fillStyle='#f0fff4'; ctx.beginPath(); ctx.ellipse(-8.5+ex*.3,-3.5,5.6,6.8,0,0,Math.PI*2); ctx.ellipse(8.5+ex*.3,-3.5,5.6,6.8,0,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle='rgba(0,40,20,.15)'; ctx.lineWidth=1; ctx.stroke();
+  ctx.fillStyle='#0b1a14'; ctx.beginPath(); ctx.ellipse(-8.5+ex,-2.5+ey,3.6,4.8,0,0,Math.PI*2); ctx.ellipse(8.5+ex,-2.5+ey,3.6,4.8,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(-9.5+ex,-4.5+ey,1.5,0,Math.PI*2); ctx.arc(7.5+ex,-4.5+ey,1.5,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle='rgba(20,60,30,.6)'; ctx.lineWidth=2.2; ctx.beginPath(); ctx.arc(0,7,8,.2,Math.PI-.2); ctx.stroke();
+  ctx.fillStyle='rgba(255,120,140,.45)'; ctx.beginPath(); ctx.ellipse(-14,5.5,5,3,0,0,Math.PI*2); ctx.ellipse(14,5.5,5,3,0,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+  // held weapon / bow
+  if(swings.length===0){
+    const w=p.weapon,a=p.facing; ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(a); ctx.globalAlpha=.85; ctx.lineCap='round';
+    if(w.kind==='bow'){
+      ctx.strokeStyle=w.color; ctx.lineWidth=3.5;
+      ctx.beginPath(); ctx.arc(28,0,18,-1.1,1.1); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(28, -Math.sin(1.1)*18); ctx.lineTo(42,0); ctx.lineTo(28, Math.sin(1.1)*18); ctx.stroke();
+      ctx.strokeStyle='#e7e5e4'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(18,0); ctx.lineTo(40,0); ctx.stroke();
+    } else {
+      ctx.strokeStyle=w.color; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(16,10); ctx.lineTo(16+Math.min(70,w.range*.35),10); ctx.stroke();
+      ctx.fillStyle=w.color; ctx.beginPath(); ctx.moveTo(16+Math.min(70,w.range*.35),10); ctx.lineTo(16+Math.min(70,w.range*.35)-8,4); ctx.lineTo(16+Math.min(70,w.range*.35)-8,16); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+function drawArrows(){
+  if(!arrows) return;
+  arrows.forEach(a=>{
+    ctx.save(); ctx.translate(a.x,a.y); ctx.rotate(Math.atan2(a.vy,a.vx));
+    ctx.strokeStyle=a.color; ctx.fillStyle=a.color; ctx.lineWidth=2.5; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(-10,0); ctx.lineTo(8,0); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(8,0); ctx.lineTo(2,-4); ctx.lineTo(2,4); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.5)'; ctx.beginPath(); ctx.moveTo(-10,-3); ctx.lineTo(-6,0); ctx.lineTo(-10,3); ctx.stroke();
+    ctx.restore();
+  });
+}
+
+function drawZombie(z){
+  if(z.dead)return;
+  const bob=Math.sin(z.wobble)*2.5;
+  const ai=z.ai||z.type;
+  const th=z.theme||world().theme||'moss';
+  const look=player?norm(player.x-z.x,player.y-z.y):{x:0,y:0};
+  let col=z.color; if(z.hitFlash>0)col='#fff'; else if(z.slow>0)col='#7dd3fc'; else if(z.burn>0)col='#ff7a3d'; else if(z.poison>0)col='#a3e635';
+  ctx.save(); ctx.globalAlpha=z.alpha!=null?z.alpha:1; ctx.translate(z.x,z.y+bob);
+  ctx.fillStyle='rgba(0,0,0,.32)'; ctx.beginPath(); ctx.ellipse(0,z.r*.95,z.r*.9,z.r*.28,0,0,Math.PI*2); ctx.fill();
+
+  // --- world-custom body silhouettes ---
+  if(th==='abyss'){
+    const body=ctx.createRadialGradient(-4,-6,2,0,0,z.r); body.addColorStop(0,shade(col,50)); body.addColorStop(1,'#1e0538');
+    ctx.fillStyle=body; ctx.beginPath(); ctx.moveTo(0,-z.r); ctx.quadraticCurveTo(z.r*1.1,-z.r*.2,z.r*.7,z.r*.8); ctx.quadraticCurveTo(0,z.r*1.1,-z.r*.7,z.r*.8); ctx.quadraticCurveTo(-z.r*1.1,-z.r*.2,0,-z.r); ctx.fill();
+    ctx.strokeStyle='rgba(167,139,250,.5)'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(0,0,z.r+6,0,Math.PI*2); ctx.stroke();
+  } else if(th==='ember'||th==='forge'){
+    const body=ctx.createRadialGradient(-5,-8,2,0,2,z.r); body.addColorStop(0,'#fde68a'); body.addColorStop(.5,col); body.addColorStop(1,'#7c2d12');
+    ctx.fillStyle=body; ctx.beginPath(); ctx.ellipse(0,0,z.r,z.r*.9,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='rgba(251,146,60,.55)'; ctx.beginPath(); ctx.moveTo(-z.r*.4,-z.r); ctx.lineTo(-z.r*.1,-z.r-10); ctx.lineTo(z.r*.1,-z.r); ctx.moveTo(z.r*.2,-z.r*.9); ctx.lineTo(z.r*.35,-z.r-8); ctx.lineTo(z.r*.5,-z.r*.85); ctx.fill();
+  } else if(th==='frost'){
+    ctx.fillStyle=shade(col,20); ctx.beginPath(); ctx.moveTo(0,-z.r); ctx.lineTo(z.r*.85,z.r*.2); ctx.lineTo(z.r*.4,z.r); ctx.lineTo(-z.r*.4,z.r); ctx.lineTo(-z.r*.85,z.r*.2); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle='rgba(224,242,254,.7)'; ctx.lineWidth=2; ctx.stroke();
+  } else if(th==='storm'){
+    const body=ctx.createRadialGradient(-5,-8,2,0,2,z.r); body.addColorStop(0,'#fef9c3'); body.addColorStop(.55,col); body.addColorStop(1,'#713f12');
+    ctx.fillStyle=body; ctx.beginPath(); ctx.ellipse(0,0,z.r*1.05,z.r*.88,0,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='#fde047'; ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(-6,-z.r-2); ctx.lineTo(0,-z.r+14); ctx.lineTo(5,-z.r+2); ctx.stroke();
+  } else if(th==='verdant'||th==='blight'){
+    ctx.fillStyle=col; ctx.beginPath(); ctx.ellipse(0,2,z.r*1.05,z.r*.85,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=shade(col,-25); for(let i=0;i<4;i++){const a=i/4*Math.PI*2+z.wobble; ctx.beginPath(); ctx.ellipse(Math.cos(a)*z.r*.7,Math.sin(a)*z.r*.5,z.r*.28,z.r*.18,a,0,Math.PI*2); ctx.fill()}
+    ctx.fillStyle='#4d7c0f'; ctx.beginPath(); ctx.arc(-7,-z.r+2,7,0,Math.PI*2); ctx.arc(8,-z.r,6,0,Math.PI*2); ctx.fill();
+  } else if(th==='celestial'||th==='omega'){
+    const body=ctx.createRadialGradient(-5,-8,2,0,2,z.r); body.addColorStop(0,'#fff'); body.addColorStop(.4,col); body.addColorStop(1,'#2e1065');
+    ctx.fillStyle=body; ctx.beginPath(); ctx.arc(0,0,z.r,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='rgba(251,191,36,.55)'; ctx.lineWidth=2; ctx.beginPath(); ctx.ellipse(0,0,z.r+8,z.r*.35,time+z.wobble,0,Math.PI*2); ctx.stroke();
+  } else if(th==='shadow'){
+    ctx.fillStyle=col; ctx.beginPath(); ctx.ellipse(0,0,z.r,z.r*.9,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='rgba(15,23,42,.55)'; ctx.beginPath(); ctx.ellipse(0,z.r*.2,z.r*.9,z.r*.5,0,0,Math.PI*2); ctx.fill();
+    // bow silhouette for marsh foes
+    ctx.strokeStyle='#94a3b8'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(z.r*.6,0,z.r*.55,-1,1); ctx.stroke();
+  } else if(th==='crystal'){
+    ctx.fillStyle=col; ctx.beginPath(); ctx.moveTo(0,-z.r); ctx.lineTo(z.r*.75,z.r*.15); ctx.lineTo(z.r*.35,z.r); ctx.lineTo(-z.r*.35,z.r); ctx.lineTo(-z.r*.75,z.r*.15); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle='rgba(165,243,252,.7)'; ctx.lineWidth=2; ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,.35)'; ctx.beginPath(); ctx.moveTo(-4,-z.r*.5); ctx.lineTo(2,-z.r*.1); ctx.lineTo(-6,0); ctx.fill();
+  } else if(th==='bone'){
+    ctx.fillStyle='#e7e5e4'; ctx.beginPath(); ctx.ellipse(0,-2,z.r*.7,z.r*.65,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#a8a29e'; ctx.fillRect(-z.r*.35,z.r*.2,z.r*.7,z.r*.55);
+    ctx.strokeStyle='#78716c'; ctx.lineWidth=2; for(let i=-2;i<=2;i++){ctx.beginPath(); ctx.moveTo(i*5,z.r*.25); ctx.lineTo(i*5,z.r*.7); ctx.stroke()}
+  } else if(th==='mirage'){
+    ctx.globalAlpha=(z.alpha!=null?z.alpha:1)*(.7+.3*Math.sin(time*3+z.wobble));
+    const body=ctx.createRadialGradient(-5,-8,2,0,2,z.r); body.addColorStop(0,'#fef3c7'); body.addColorStop(.55,col); body.addColorStop(1,'#92400e');
+    ctx.fillStyle=body; ctx.beginPath(); ctx.ellipse(0,0,z.r,z.r*.9,0,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='rgba(253,224,71,.4)'; ctx.setLineDash([4,4]); ctx.beginPath(); ctx.arc(0,0,z.r+7,0,Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+  } else if(th==='nether'){
+    const body=ctx.createRadialGradient(-5,-8,2,0,2,z.r); body.addColorStop(0,'#fecdd3'); body.addColorStop(.5,col); body.addColorStop(1,'#4c0519');
+    ctx.fillStyle=body; ctx.beginPath(); ctx.ellipse(0,0,z.r*1.05,z.r*.92,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#f43f5e'; ctx.beginPath(); ctx.moveTo(-10,-z.r+2); ctx.lineTo(-4,-z.r-12); ctx.lineTo(0,-z.r+2); ctx.moveTo(10,-z.r+2); ctx.lineTo(4,-z.r-12); ctx.lineTo(0,-z.r+2); ctx.fill();
+    ctx.fillStyle='#fbbf24'; ctx.beginPath(); ctx.moveTo(0,-z.r-6); ctx.lineTo(6,-z.r+2); ctx.lineTo(-6,-z.r+2); ctx.fill();
+  } else if(th==='aether'){
+    ctx.fillStyle=col; ctx.beginPath(); ctx.ellipse(0,0,z.r,z.r*.85,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.45)'; ctx.beginPath(); ctx.ellipse(-z.r*.7,0,z.r*.45,z.r*.2,-.4,0,Math.PI*2); ctx.ellipse(z.r*.7,0,z.r*.45,z.r*.2,.4,0,Math.PI*2); ctx.fill();
+  } else if(th==='tidal'){
+    ctx.fillStyle=col; ctx.beginPath(); ctx.ellipse(0,0,z.r*1.1,z.r*.75,0,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='rgba(103,232,249,.5)'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(-z.r,0); ctx.quadraticCurveTo(0,z.r*.4,z.r,0); ctx.stroke();
+    ctx.fillStyle='#fb7185'; for(let i=0;i<3;i++){ctx.beginPath(); ctx.arc(-z.r*.4+i*z.r*.4,-z.r*.5,4,0,Math.PI*2); ctx.fill()}
+  } else {
+    // graveyard default undead
+    const body=ctx.createRadialGradient(-5,-8,2,0,2,z.r); body.addColorStop(0,z.hitFlash>0?'#fff':shade(col,45)); body.addColorStop(.55,col); body.addColorStop(1,shade(col,-30));
+    ctx.fillStyle=body; ctx.beginPath(); ctx.ellipse(0,0,z.r,z.r*.92,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=shade(col,-20); ctx.beginPath(); ctx.ellipse(-z.r*.85,z.r*.1,z.r*.35,z.r*.28,-.4,0,Math.PI*2); ctx.ellipse(z.r*.85,z.r*.1,z.r*.35,z.r*.28,.4,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='rgba(20,25,20,.55)'; ctx.beginPath(); ctx.ellipse(0,z.r*.4,z.r*.78,z.r*.42,0,0,Math.PI*2); ctx.fill();
+  }
+
+  // eyes
+  const eyeCol=(ai==='elite'||ai==='warden'||ai==='voidemperor'||ai==='razortusk')?'#ff3333'
+    :(th==='frost')?'#bae6fd':(th==='ember'||th==='forge')?'#fdba74':(th==='abyss'||th==='omega')?'#c4b5fd'
+    :(th==='bone')?'#000':(th==='crystal')?'#67e8f9':(th==='nether')?'#fb7185':(ai==='archer')?'#fef3c7':'#c3ff57';
+  if(th!=='bone'){
+    ctx.fillStyle='#f5f5f4'; ctx.beginPath(); ctx.ellipse(-6+look.x,-5,4.2,5,0,0,Math.PI*2); ctx.ellipse(6+look.x,-5,4.2,5,0,0,Math.PI*2); ctx.fill();
+  }
+  ctx.fillStyle=eyeCol; ctx.shadowColor=eyeCol; ctx.shadowBlur=10;
+  ctx.beginPath(); ctx.arc(-6+look.x*2,-4+look.y*2,z.r>28?3.6:2.9,0,Math.PI*2); ctx.arc(6+look.x*2,-4+look.y*2,z.r>28?3.6:2.9,0,Math.PI*2); ctx.fill(); ctx.shadowBlur=0;
+
+  // jaws / mouths by theme
+  if(th==='bone'){ /* skull face already */ }
+  else if(th==='crystal'||th==='frost'){ctx.strokeStyle='rgba(255,255,255,.5)'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(-6,8); ctx.lineTo(6,8); ctx.stroke()}
+  else {ctx.fillStyle='#1a2018'; ctx.beginPath(); ctx.ellipse(0,7,z.r*.38,z.r*.22,0,0,Math.PI); ctx.fill(); ctx.fillStyle='#dfe6d0'; for(let i=-2;i<=2;i++) ctx.fillRect(i*4.2-1.2,6,2.4,4)}
+
+  // AI ornaments
+  if(ai==='elite'||ai==='warden'||ai==='voidemperor'){ctx.fillStyle='#2b0a0a'; ctx.beginPath(); ctx.moveTo(-12,-z.r+4); ctx.lineTo(-7,-z.r-12); ctx.lineTo(-2,-z.r+2); ctx.moveTo(12,-z.r+4); ctx.lineTo(7,-z.r-12); ctx.lineTo(2,-z.r+2); ctx.fill()}
+  if(ai==='golem'){ctx.fillStyle=th==='crystal'?'#67e8f9':th==='forge'?'#ea580c':'#334155'; ctx.fillRect(-z.r*.65,-z.r*.15,z.r*1.3,z.r*.65)}
+  if(ai==='clockwork'){ctx.strokeStyle='#fbbf24'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(0,0,z.r*.55,0,Math.PI*2); ctx.moveTo(0,0); ctx.lineTo(z.r*.5,0); ctx.stroke()}
+  if(ai==='razortusk'){ctx.fillStyle='#7f1d1d'; ctx.beginPath(); ctx.moveTo(-12,0); ctx.lineTo(-24,-8); ctx.lineTo(-10,5); ctx.moveTo(12,0); ctx.lineTo(24,-8); ctx.lineTo(10,5); ctx.fill()}
+  if(ai==='archer'){ctx.strokeStyle=th==='shadow'?'#94a3b8':col; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(z.r*.55,0,12,-1.1,1.1); ctx.stroke()}
+
+  if(z.hp<z.maxHp){const bw=z.r*1.9; ctx.fillStyle='rgba(0,0,0,.55)'; ctx.fillRect(-bw/2,-z.r-14,bw,5); ctx.fillStyle=(ai==='warden'||ai==='elite'||ai==='voidemperor')?'#e74c3c':'#7dff9a'; ctx.fillRect(-bw/2,-z.r-14,bw*(z.hp/z.maxHp),5)}
+  if(z.stun>0){ctx.fillStyle='rgba(250,250,250,.35)'; ctx.beginPath(); ctx.arc(0,0,z.r+3,0,Math.PI*2); ctx.fill()}
+  ctx.restore();
+}
+
+function drawSwings(){swings.forEach(s=>{const t=1-s.life/s.maxLife,alpha=1-t; ctx.save(); ctx.translate(s.x,s.y); ctx.rotate(s.angle); const grad=ctx.createRadialGradient(0,0,10,0,0,s.range); grad.addColorStop(0,hexAlpha(s.color,.05*alpha)); grad.addColorStop(.5,hexAlpha(s.color,.35*alpha)); grad.addColorStop(1,hexAlpha(s.color,0)); ctx.fillStyle=grad; ctx.beginPath(); ctx.moveTo(0,0); ctx.arc(0,0,s.range,-s.arc/2,s.arc/2); ctx.closePath(); ctx.fill(); ctx.strokeStyle=hexAlpha(s.color,.85*alpha); ctx.lineWidth=s.ghost?2:4; ctx.beginPath(); ctx.arc(0,0,s.range*(.7+t*.3),-s.arc/2,s.arc/2); ctx.stroke(); ctx.restore()})}
+function drawBeams(){beams.forEach(b=>{const a=b.life/b.maxLife; ctx.save(); ctx.translate(b.x,b.y); ctx.rotate(b.angle); ctx.strokeStyle=hexAlpha(b.color,.85*a); ctx.lineWidth=10*a; ctx.shadowColor=b.color; ctx.shadowBlur=16; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(b.len,0); ctx.stroke(); ctx.strokeStyle=`rgba(255,255,255,${.7*a})`; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(b.len,0); ctx.stroke(); ctx.restore()})}
+function drawStars(){stars.forEach(s=>{ctx.fillStyle='#c7d2fe'; ctx.shadowColor='#818cf8'; ctx.shadowBlur=12; ctx.beginPath(); ctx.moveTo(s.x,s.y-8); ctx.lineTo(s.x+5,s.y); ctx.lineTo(s.x,s.y+8); ctx.lineTo(s.x-5,s.y); ctx.closePath(); ctx.fill(); ctx.shadowBlur=0})}
+function drawProjectiles(){projectiles.forEach(p=>{ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(Math.atan2(p.vy,p.vx)); if(p.kind==='bone'){ctx.fillStyle=p.color; ctx.fillRect(-8,-2.5,16,5); ctx.beginPath(); ctx.arc(8,0,3,0,Math.PI*2); ctx.fill()} else {const g=ctx.createRadialGradient(0,0,1,0,0,p.r+4); g.addColorStop(0,'#ddd6fe'); g.addColorStop(1,hexAlpha(p.color,.1)); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,p.r+4,0,Math.PI*2); ctx.fill(); ctx.fillStyle=p.color; ctx.beginPath(); ctx.arc(0,0,p.r,0,Math.PI*2); ctx.fill()} ctx.restore()})}
+function drawFirePatches(){firePatches.forEach(f=>{const a=f.life/f.maxLife; const grd=ctx.createRadialGradient(f.x,f.y,4,f.x,f.y,f.r); grd.addColorStop(0,`rgba(255,200,80,${.45*a})`); grd.addColorStop(.5,`rgba(255,100,40,${.28*a})`); grd.addColorStop(1,'rgba(255,60,0,0)'); ctx.fillStyle=grd; ctx.beginPath(); ctx.arc(f.x,f.y,f.r,0,Math.PI*2); ctx.fill()})}
+function drawAuras(){auras.forEach(a=>{const t=a.life/a.maxLife; ctx.strokeStyle=`rgba(226,232,240,${.45*t})`; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(a.x,a.y,a.r*(1.1-t*.2),0,Math.PI*2); ctx.stroke()})}
+function drawLightning(){lightningBolts.forEach(b=>{const a=b.life/.2; ctx.save(); ctx.strokeStyle=`rgba(253,224,71,${a})`; ctx.lineWidth=3; ctx.shadowColor='#fde047'; ctx.shadowBlur=12; ctx.beginPath(); ctx.moveTo(b.x1,b.y1); for(let i=1;i<=5;i++){const t=i/5; ctx.lineTo(b.x1+(b.x2-b.x1)*t+(i<5?rand(-8,8):0),b.y1+(b.y2-b.y1)*t+(i<5?rand(-8,8):0))} ctx.stroke(); ctx.restore()})}
+function drawParticles(){particles.forEach(p=>{ctx.globalAlpha=p.fade?Math.max(0,p.life/p.maxLife):1; ctx.fillStyle=p.color; ctx.beginPath(); ctx.arc(p.x,p.y,p.size*(.5+.5*(p.life/p.maxLife)),0,Math.PI*2); ctx.fill()}); ctx.globalAlpha=1}
+function drawFloatTexts(){floatTexts.forEach(f=>{ctx.globalAlpha=Math.max(0,f.life/.9); ctx.fillStyle=f.color; ctx.font='700 16px Fredoka,sans-serif'; ctx.textAlign='center'; ctx.fillText(f.text,f.x,f.y)}); ctx.globalAlpha=1}
+function drawCoinsDrop(){coinsDrop.forEach(c=>{ctx.globalAlpha=Math.max(0,c.life/.5); ctx.fillStyle='#f1c40f'; ctx.beginPath(); ctx.arc(c.x,c.y,5,0,Math.PI*2); ctx.fill(); ctx.strokeStyle='#ffeaa7'; ctx.stroke()}); ctx.globalAlpha=1}
+
+function render(){
+  ctx.save();
+  if(shake>0&&state==='playing') ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
+  if(state==='menu'||state==='dead'){drawBackground(); ctx.fillStyle='rgba(0,10,5,.35)'; ctx.fillRect(0,0,W,H)}
+  else {
+    drawBackground(); if(storyWalk) drawStoryPath(); drawFirePatches(); drawAuras(); zombies.forEach(drawZombie); drawCoinsDrop(); drawProjectiles(); drawArrows(); drawPlayer(); drawSwings(); drawBeams(); drawStars(); drawLightning(); drawParticles(); drawFloatTexts();
+    if(state==='paused'){ctx.fillStyle='rgba(0,10,5,.45)'; ctx.fillRect(-50,-50,W+100,H+100)}
+    else {const vig=ctx.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,H*.85); vig.addColorStop(0,'rgba(0,0,0,0)'); vig.addColorStop(1,'rgba(0,0,0,.45)'); ctx.fillStyle=vig; ctx.fillRect(0,0,W,H)}
+  }
+  ctx.restore();
+}
+
+function frame(now){const dt=Math.min(.033,(now-lastFrame)/1000||.016); lastFrame=now; if(state==='playing') update(dt); else time+=dt; render(); requestAnimationFrame(frame)}
+buildDecor(); refreshMenu(); persist(); refreshLeaderboard(); lastFrame=performance.now(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
