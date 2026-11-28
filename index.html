@@ -117,6 +117,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--night);font-fa
       <button class="tab" data-tab="shop">Weapons</button>
       <button class="tab" data-tab="armor">Armor</button>
       <button class="tab" data-tab="forge">Forge</button>
+      <button class="tab" data-tab="fuse">Fuse</button>
+      <button class="tab" data-tab="race">Race</button>
       <button class="tab" data-tab="howto">Help</button>
     </div>
 
@@ -161,11 +163,29 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--night);font-fa
       <div class="section-title">🔥 Weapons</div><div class="shop-grid" id="forgeWeapons"></div>
       <div class="section-title" style="margin-top:14px">🔥 Armor</div><div class="shop-grid" id="forgeArmor"></div>
     </div>
+    <div class="view" id="view-fuse">
+      <p class="hint">Forge Machine: sacrifice two owned weapons to create a stronger forged weapon. Catalog kinds rotate every 200 weapons (melee → bow → staff → gun → whip).</p>
+      <p class="hint" id="fuseHint">Select two weapons, then Fuse.</p>
+      <div class="btn-row"><button class="btn forge" id="btnFuse">⚗️ Fuse Weapons</button></div>
+      <div class="section-title" style="margin-top:14px">Owned weapons</div>
+      <div class="shop-grid" id="fuseGrid"></div>
+    </div>
+    <div class="view" id="view-race">
+      <p class="hint">Roll the Race Dice to unlock a race. Races stack with your class. Higher rarities are rarer.</p>
+      <div class="stats-row" style="margin-bottom:12px">
+        <div class="chip class">🎲 <span id="raceChip">Slime (Default)</span></div>
+        <button class="btn forge" id="btnRollRace">Roll Race (🪙 <span id="raceCost">500</span>)</button>
+      </div>
+      <p class="hint" id="raceRollResult">Click Roll to obtain a race.</p>
+      <div class="class-grid" id="raceGrid"></div>
+    </div>
     <div class="view" id="view-howto">
       <ul class="howto">
         <li><strong>Move</strong> WASD / Arrows · <strong>Attack</strong> Click or Space toward cursor.</li>
-        <li><strong>Classes</strong> have Power Ranks (PR). Shadow-line classes are strongest and cost a lot to unlock.</li>
-        <li>Unlock <strong>worlds</strong> with coins. From <strong>Shadowfen</strong> onward you can equip <strong>bows</strong>.</li>
+        <li><strong>100 worlds</strong>, each with unique decorations, 10 weapons, 5 armor, 5 classes.</li>
+        <li><strong>Fuse</strong> two weapons for a stronger forged weapon. Kinds rotate every 200 catalog weapons.</li>
+        <li><strong>Race</strong>: spend coins and roll a dice to unlock a race (stacks with class).</li>
+        <li>Unlock <strong>worlds</strong> with coins. Later worlds allow bows and special weapon kinds.</li>
         <li><strong>Story</strong>: walk a connected path, fight waves, meet captains. Story loot never enters normal mode.</li>
         <li><strong>Ranks</strong>: register a name; scores sync for GitHub Pages + local file via one cloud URL.</li>
         <li>Harder worlds = stronger enemies + richer coin drops. Esc pauses.</li>
@@ -201,593 +221,231 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--night);font-fa
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 let W=0,H=0,dpr=1;
-const LS_KEY='slime_survivors_v6';
+
+const LS_KEY='slime_survivors_v7';
 const MAX_LEVEL=5;
-// Shared cloud leaderboard (GitHub Pages + local file). Paste YOUR Firebase RTDB URL ending in /scores.json
-// Firebase rules example: { "rules": { "scores": { ".read": true, ".write": true } } }
 const DEFAULT_LB_URL = localStorage.getItem('slime_lb_cloud') || 'https://slime-survivors-scores-default-rtdb.firebaseio.com/scores.json';
-
-const WORLDS = [
-  {id:'graveyard',name:'Moonlit Graveyard',icon:'🌙',cost:0,desc:'Classic undead hunting grounds. Learn the ropes.',hpMul:1,dmgMul:1,coinMul:1,speedMul:1,theme:'moss',accent:'#86efac',bestKey:'bestGraveyard',bows:false},
-  {id:'abyss',name:'Abyss Realm',icon:'🕳️',cost:500,desc:'Purple nightmare dimension. Tougher foes, richer loot.',hpMul:1.75,dmgMul:1.55,coinMul:2.7,speedMul:1.08,theme:'abyss',accent:'#c4b5fd',bestKey:'bestAbyss',bows:false},
-  {id:'ember',name:'Ember Wastes',icon:'🔥',cost:900,desc:'Scorched dunes of living cinders and ash beasts.',hpMul:2.1,dmgMul:1.8,coinMul:3.4,speedMul:1.1,theme:'ember',accent:'#fb923c',bestKey:'bestEmber',bows:false},
-  {id:'frost',name:'Frost Hollow',icon:'❄️',cost:1400,desc:'Frozen crypts where time itself seems to shiver.',hpMul:2.45,dmgMul:2.0,coinMul:4.1,speedMul:1.05,theme:'frost',accent:'#7dd3fc',bestKey:'bestFrost',bows:false},
-  {id:'storm',name:'Storm Peaks',icon:'⚡',cost:2000,desc:'Thunder-split mountains ruled by volt-born horrors.',hpMul:2.9,dmgMul:2.3,coinMul:5.0,speedMul:1.15,theme:'storm',accent:'#fde047',bestKey:'bestStorm',bows:false},
-  {id:'verdant',name:'Verdant Rot',icon:'🌿',cost:2700,desc:'Overgrown plague jungles that hunger for slime.',hpMul:3.4,dmgMul:2.6,coinMul:6.2,speedMul:1.12,theme:'verdant',accent:'#a3e635',bestKey:'bestVerdant',bows:false},
-  {id:'celestial',name:'Celestial Rift',icon:'✨',cost:3600,desc:'Endgame star-wound. Mythic payouts.',hpMul:4.0,dmgMul:3.0,coinMul:8.0,speedMul:1.18,theme:'celestial',accent:'#fbbf24',bestKey:'bestCelestial',bows:false},
-  {id:'shadowfen',name:'Shadowfen Marshes',icon:'🏹',cost:4500,desc:'Bow era begins. Foggy marshlands of whispering archers.',hpMul:4.5,dmgMul:3.3,coinMul:9.5,speedMul:1.2,theme:'shadow',accent:'#64748b',bestKey:'bestShadowfen',bows:true},
-  {id:'crystal',name:'Crystal Caverns',icon:'💎',cost:5500,desc:'Glittering caves. Crystal bows and refracted death.',hpMul:5.1,dmgMul:3.7,coinMul:11,speedMul:1.2,theme:'crystal',accent:'#67e8f9',bestKey:'bestCrystal',bows:true},
-  {id:'boneisles',name:'Bone Isles',icon:'☠️',cost:6800,desc:'Skeleton archipelagos ruled by bonebow warlords.',hpMul:5.8,dmgMul:4.1,coinMul:13,speedMul:1.22,theme:'bone',accent:'#e7e5e4',bestKey:'bestBone',bows:true},
-  {id:'mirage',name:'Mirage Dunes',icon:'🏜️',cost:8200,desc:'Heat-warped deserts. Phantom arrows that never miss.',hpMul:6.5,dmgMul:4.6,coinMul:15.5,speedMul:1.25,theme:'mirage',accent:'#fbbf24',bestKey:'bestMirage',bows:true},
-  {id:'nether',name:'Nether Crown',icon:'👑',cost:10000,desc:'Final throne world. Bows of ruin and royal armor.',hpMul:7.5,dmgMul:5.2,coinMul:19,speedMul:1.28,theme:'nether',accent:'#f43f5e',bestKey:'bestNether',bows:true},
-  {id:'aether',name:'Aether Spire',icon:'☁️',cost:12000,desc:'Floating sky ruins. Windsteel and cloudforged bows.',hpMul:8.2,dmgMul:5.6,coinMul:22,speedMul:1.3,theme:'aether',accent:'#bae6fd',bestKey:'bestAether',bows:true},
-  {id:'tidal',name:'Tidal Grave',icon:'🌊',cost:14500,desc:'Sunken cathedral depths. Tidebows and coral plate.',hpMul:9.0,dmgMul:6.1,coinMul:26,speedMul:1.3,theme:'tidal',accent:'#38bdf8',bestKey:'bestTidal',bows:true},
-  {id:'blight',name:'Blight Nest',icon:'🦠',cost:17000,desc:'Living plague hive. Toxic bows and chitin armor.',hpMul:10,dmgMul:6.7,coinMul:30,speedMul:1.32,theme:'blight',accent:'#a3e635',bestKey:'bestBlight',bows:true},
-  {id:'forge',name:'Magma Forge',icon:'⚒️',cost:20000,desc:'Molten smith-world. Ember bows and slag plate.',hpMul:11,dmgMul:7.3,coinMul:35,speedMul:1.33,theme:'forge',accent:'#fb923c',bestKey:'bestForge',bows:true},
-  {id:'omega',name:'Omega Gate',icon:'♾️',cost:25000,desc:'The last world. Reality unravels. Ultimate gear.',hpMul:13,dmgMul:8.5,coinMul:45,speedMul:1.35,theme:'omega',accent:'#e879f9',bestKey:'bestOmega',bows:true}
-];
-
-function CLS(o){return {damage:1,hp:0,defense:0,speed:0,cooldown:1,range:1,dodge:0,thorns:0,lifesteal:0,crit:0,power:100,rank:'D',cost:0,shadow:false,accent:'rgba(255,255,255,.2)',accentText:'#ddd',...o}}
-const CLASSES = [
-  CLS({id:'bruiser',name:'Bruiser',tag:'Power',color:'#f97316',desc:'Heavy hitter. More damage and HP, slightly slower.',damage:1.22,hp:40,defense:0.04,speed:-15,crit:0.05,power:320,rank:'C',cost:0}),
-  // Shadow line — high Power Rank, very expensive
-  CLS({id:'shadow',name:'Shadow',tag:'Shadow',color:'#a78bfa',desc:'Umbral phantom. Extreme speed, dodge, and crits. Power Rank SS.',damage:1.28,speed:55,cooldown:0.82,range:1.12,dodge:0.22,crit:0.3,lifesteal:0.06,power:980,rank:'SS',cost:42000,shadow:true}),
-  CLS({id:'arcanist',name:'Arcanist',tag:'Magic',color:'#38bdf8',desc:'Spellblade. Faster casts, longer reach.',damage:1.12,hp:10,cooldown:0.82,range:1.22,dodge:0.04,crit:0.08,power:410,rank:'B',cost:2200}),
-  CLS({id:'bulwark',name:'Bulwark',tag:'Tank',color:'#94a3b8',desc:'Living fortress. Defense, thorns, bulk.',damage:0.95,hp:70,defense:0.16,speed:-30,cooldown:1.05,range:0.95,dodge:0.02,thorns:14,power:380,rank:'C',cost:1800}),
-  CLS({id:'ravager',name:'Ravager',tag:'Frenzy',color:'#f43f5e',desc:'Glass cannon with lifesteal.',damage:1.35,hp:-15,speed:20,cooldown:0.88,range:1.08,dodge:0.06,lifesteal:0.12,crit:0.1,power:520,rank:'A',cost:5500}),
-  CLS({id:'ranger',name:'Ranger',tag:'Bow',color:'#86efac',desc:'Bow specialist. Range and attack speed.',damage:1.1,hp:15,speed:25,cooldown:0.85,range:1.35,dodge:0.08,crit:0.12,power:450,rank:'B',cost:3200}),
-  CLS({id:'monk',name:'Monk',tag:'Balance',color:'#fde68a',desc:'Balanced fighter. Mild bonuses everywhere.',damage:1.12,hp:25,defense:0.06,speed:15,cooldown:0.92,range:1.08,dodge:0.08,crit:0.08,power:360,rank:'C',cost:1500}),
-  CLS({id:'necromancer',name:'Necromancer',tag:'Shadow',color:'#c4b5fd',desc:'Shadow drain mage. High Power Rank — costly.',damage:1.26,hp:10,cooldown:0.8,range:1.2,lifesteal:0.14,crit:0.14,dodge:0.08,power:860,rank:'S',cost:28000,shadow:true}),
-  CLS({id:'paladin',name:'Paladin',tag:'Holy',color:'#fef08a',desc:'Holy tank with regen-friendly bulk.',damage:1.05,hp:55,defense:0.12,speed:-10,thorns:8,dodge:0.04,power:400,rank:'B',cost:2600}),
-  CLS({id:'rogue',name:'Rogue',tag:'Shadow',color:'#94a3b8',desc:'Shadow backstabber. Crits and dodge. Expensive rank A+.',damage:1.22,speed:42,cooldown:0.84,dodge:0.24,crit:0.34,power:790,rank:'S',cost:24000,shadow:true}),
-  CLS({id:'elementalist',name:'Elementalist',tag:'Elements',color:'#67e8f9',desc:'Long-range elemental caster.',damage:1.2,hp:10,cooldown:0.8,range:1.4,crit:0.1,power:480,rank:'A',cost:4800}),
-  CLS({id:'berserker',name:'Berserker',tag:'Rage',color:'#ef4444',desc:'Max damage, fragile frame.',damage:1.45,hp:-25,speed:30,cooldown:0.84,lifesteal:0.08,crit:0.12,power:560,rank:'A',cost:6200}),
-  CLS({id:'warden',name:'Warden',tag:'Guard',color:'#4ade80',desc:'Thorns and armor focus.',damage:1.0,hp:45,defense:0.14,speed:-5,thorns:18,dodge:0.05,power:390,rank:'C',cost:2000}),
-  CLS({id:'assassin',name:'Assassin',tag:'Shadow',color:'#6366f1',desc:'Shadow lethal strikes. Near-top Power Rank.',damage:1.38,speed:52,cooldown:0.8,range:1.0,dodge:0.2,crit:0.4,lifesteal:0.05,power:920,rank:'SS',cost:36000,shadow:true}),
-  CLS({id:'sage',name:'Sage',tag:'Mind',color:'#e879f9',desc:'Cooldownoldown master and reach.',damage:1.08,hp:20,defense:0.04,cooldown:0.75,range:1.3,dodge:0.06,crit:0.06,power:470,rank:'B',cost:4000}),
-  CLS({id:'gladiator',name:'Gladiator',tag:'Arena',color:'#fb923c',desc:'Arena champion. Damage and HP.',damage:1.28,hp:35,defense:0.05,speed:5,crit:0.1,power:500,rank:'A',cost:5000}),
-  CLS({id:'hunter',name:'Hunter',tag:'Track',color:'#a3e635',desc:'Tracker. Speed, range, mild crit.',damage:1.14,hp:10,speed:30,cooldown:0.87,range:1.25,crit:0.15,power:430,rank:'B',cost:2800}),
-  CLS({id:'shambler',name:'Shambler',tag:'Odd',color:'#84cc16',desc:'Weird tank. Slow but thorny.',damage:0.9,hp:90,defense:0.2,speed:-40,cooldown:1.1,thorns:22,power:340,rank:'C',cost:1200}),
-  CLS({id:'duelist',name:'Duelist',tag:'Finesse',color:'#f472b6',desc:'Finesse blade. Crit and speed.',damage:1.2,speed:28,cooldown:0.86,dodge:0.12,crit:0.22,power:490,rank:'A',cost:4500}),
-  CLS({id:'oracle',name:'Oracle',tag:'Fate',color:'#ddd6fe',desc:'Fate-touched. Cooldown and lifesteal.',damage:1.1,hp:20,cooldown:0.78,range:1.2,lifesteal:0.09,crit:0.1,power:460,rank:'B',cost:3500}),
-  // Extra shadow elites
-  CLS({id:'nightblade',name:'Nightblade',tag:'Shadow',color:'#7c3aed',desc:'Elite shadow cutter. Power Rank S+.',damage:1.32,speed:48,cooldown:0.78,range:1.08,dodge:0.26,crit:0.36,lifesteal:0.08,power:940,rank:'SS',cost:48000,shadow:true}),
-  CLS({id:'voidshade',name:'Voidshade',tag:'Shadow',color:'#4c1d95',desc:'Top shadow. Reality-slip assassin. Max Power Rank.',damage:1.42,hp:15,speed:60,cooldown:0.74,range:1.15,dodge:0.28,crit:0.42,lifesteal:0.1,power:1100,rank:'SSS',cost:65000,shadow:true})
-];
+const WEAPON_KINDS=['melee','bow','staff','gun','whip'];
+const ABILITIES=['firetrail','frost','lightning','lifesteal','nova','multihit','poison','crit','beam','bleed','aura','afterimage','starfall','slam','void','splash','stun','explode','rift','chronos'];
 const RANK_COLOR={D:'#94a3b8',C:'#86efac',B:'#38bdf8',A:'#fbbf24',S:'#f472b6',SS:'#a78bfa',SSS:'#f43f5e'};
+const WPN_PREFIX={melee:['Blade','Cleaver','Edge','Saber','Axe','Maul','Katana','Scythe','Pike','Fang'],bow:['Bow','Longbow','Shortbow','Quiver','Arc'],staff:['Staff','Rod','Scepter','Wand','Cane'],gun:['Gun','Cannon','Rifle','Blaster','Pistol'],whip:['Whip','Lash','Coil','Chain','Tendril']};
+const ARM_PREFIX=['Mail','Plate','Wrap','Aegis','Carapace','Cloak','Shell','Guard','Vest','Mantle'];
+const CLS_ROLES=[
+  {tag:'Power',damage:1.2,hp:35,speed:-10,crit:0.06},
+  {tag:'Speed',damage:1.08,speed:35,dodge:0.14,crit:0.16,cooldown:0.9},
+  {tag:'Tank',damage:0.95,hp:60,defense:0.14,speed:-25,thorns:12},
+  {tag:'Magic',damage:1.12,cooldown:0.82,range:1.25,crit:0.08},
+  {tag:'Frenzy',damage:1.28,hp:-10,lifesteal:0.1,crit:0.12,speed:15}
+];
 
+const WORLD_DEFS=[
+  {id:'graveyard',name:'Moonlit Graveyard',icon:'🌙',accent:'#86efac',theme:'moss',deco:[['grave',12],['bush',26],['cross',4]]},
+  {id:'abyss',name:'Abyss Realm',icon:'🕳️',accent:'#c4b5fd',theme:'abyss',deco:[['star',55],['hole',7],['rift',5]]},
+  {id:'ember',name:'Ember Wastes',icon:'🔥',accent:'#fb923c',theme:'ember',deco:[['rock',14],['ember',30],['crack',8]]},
+  {id:'frost',name:'Frost Hollow',icon:'❄️',accent:'#7dd3fc',theme:'frost',deco:[['ice',16],['flake',40],['pine',8]]},
+  {id:'storm',name:'Storm Peaks',icon:'⚡',accent:'#fde047',theme:'storm',deco:[['peak',10],['cloud',12],['boltmark',8]]},
+  {id:'verdant',name:'Verdant Rot',icon:'🌿',accent:'#a3e635',theme:'verdant',deco:[['bush',18],['mushroom',16],['vine',10],['spore',20]]},
+  {id:'celestial',name:'Celestial Rift',icon:'✨',accent:'#fbbf24',theme:'celestial',deco:[['star',70],['planet',5],['ring',4]]},
+  {id:'shadowfen',name:'Shadowfen Marshes',icon:'🏹',accent:'#64748b',theme:'shadow',deco:[['reed',22],['mist',14],['stump',8]]},
+  {id:'crystal',name:'Crystal Caverns',icon:'💎',accent:'#67e8f9',theme:'crystal',deco:[['crystal',20],['shard',25],['geode',6]]},
+  {id:'boneisles',name:'Bone Isles',icon:'☠️',accent:'#e7e5e4',theme:'bone',deco:[['skull',12],['rib',14],['bonepile',10]]},
+  {id:'mirage',name:'Mirage Dunes',icon:'🏜️',accent:'#fbbf24',theme:'mirage',deco:[['dune',12],['cactus',10],['mirageorb',8],['heat',16]]},
+  {id:'nether',name:'Nether Crown',icon:'👑',accent:'#f43f5e',theme:'nether',deco:[['throne',3],['pillar',8],['bloodpool',10],['crownbit',12]]},
+  {id:'aether',name:'Aether Spire',icon:'☁️',accent:'#bae6fd',theme:'aether',deco:[['cloud',18],['island',8],['wind',20],['star',25]]},
+  {id:'tidal',name:'Tidal Grave',icon:'🌊',accent:'#38bdf8',theme:'tidal',deco:[['coral',16],['bubble',28],['wreck',6],['kelp',12]]},
+  {id:'blight',name:'Blight Nest',icon:'🦠',accent:'#a3e635',theme:'blight',deco:[['mushroom',18],['hive',8],['spore',30],['cyst',10]]},
+  {id:'forgeworld',name:'Magma Forge',icon:'⚒️',accent:'#fb923c',theme:'forge',deco:[['anvil',6],['lava',12],['gear',14],['spark',24]]},
+  {id:'omega',name:'Omega Gate',icon:'♾️',accent:'#e879f9',theme:'omega',deco:[['star',40],['hole',6],['fractal',12],['glyph',16]]},
+  {id:'moonfall',name:'Moonfall Crater',icon:'🌕',accent:'#e2e8f0',theme:'moonfall',deco:[['crater',10],['star',40],['rock',12]]},
+  {id:'glass',name:'Glass Expanse',icon:'🪟',accent:'#a5f3fc',theme:'glass',deco:[['shard',30],['crystal',12],['mirageorb',10]]},
+  {id:'inksea',name:'Ink Sea',icon:'🖋️',accent:'#6366f1',theme:'inksea',deco:[['bubble',20],['rift',10],['glyph',14]]},
+  {id:'clockwork',name:'Clockwork City',icon:'🕰️',accent:'#fbbf24',theme:'clockwork',deco:[['gear',28],['spark',20],['pillar',6]]},
+  {id:'honey',name:'Honeycomb Reach',icon:'🍯',accent:'#f59e0b',theme:'honey',deco:[['hive',14],['spore',16],['bush',10]]},
+  {id:'ashen',name:'Ashen Orchard',icon:'🍂',accent:'#a8a29e',theme:'ashen',deco:[['pine',10],['ember',18],['stump',12]]},
+  {id:'lotus',name:'Lotus Marsh',icon:'🪷',accent:'#f9a8d4',theme:'lotus',deco:[['reed',18],['bubble',16],['mushroom',10]]},
+  {id:'obsidian',name:'Obsidian Ridge',icon:'⬛',accent:'#292524',theme:'obsidian',deco:[['rock',20],['crack',14],['pillar',8]]},
+  {id:'aurora',name:'Aurora Vale',icon:'🌌',accent:'#a78bfa',theme:'aurora',deco:[['flake',30],['star',35],['ring',6]]},
+  {id:'copper',name:'Copper Mines',icon:'🪙',accent:'#d97706',theme:'copper',deco:[['rock',18],['gear',12],['spark',16]]},
+  {id:'silk',name:'Silk Canopy',icon:'🕸️',accent:'#e7e5e4',theme:'silk',deco:[['vine',22],['mist',12],['bush',10]]},
+  {id:'ruins',name:'Sunken Ruins',icon:'🏛️',accent:'#94a3b8',theme:'ruins',deco:[['pillar',14],['wreck',8],['glyph',10]]},
+  {id:'volcanic',name:'Volcanic Shelf',icon:'🌋',accent:'#ef4444',theme:'volcanic',deco:[['lava',18],['ember',24],['rock',10]]},
+  {id:'glacier',name:'Glacier Tongue',icon:'🧊',accent:'#e0f2fe',theme:'glacier',deco:[['ice',22],['flake',28],['crack',6]]},
+  {id:'thunder',name:'Thunder Basin',icon:'🌩️',accent:'#facc15',theme:'thunder',deco:[['boltmark',18],['cloud',14],['peak',8]]},
+  {id:'fungal',name:'Fungal Depths',icon:'🍄',accent:'#84cc16',theme:'fungal',deco:[['mushroom',28],['spore',30],['cyst',12]]},
+  {id:'prism',name:'Prism Labyrinth',icon:'🔷',accent:'#22d3ee',theme:'prism',deco:[['crystal',24],['shard',20],['ring',8]]},
+  {id:'scarlet',name:'Scarlet Court',icon:'🩸',accent:'#fb7185',theme:'scarlet',deco:[['throne',4],['bloodpool',16],['pillar',10]]},
+  {id:'jade',name:'Jade Terraces',icon:'💚',accent:'#4ade80',theme:'jade',deco:[['bush',16],['island',8],['crystal',10]]},
+  {id:'sandstone',name:'Sandstone Labyrinth',icon:'🧱',accent:'#fdba74',theme:'sandstone',deco:[['dune',14],['cactus',12],['pillar',10]]},
+  {id:'nightbog',name:'Nightbog',icon:'🌑',accent:'#1e293b',theme:'nightbog',deco:[['reed',20],['mist',20],['skull',8]]},
+  {id:'starforge',name:'Starforge Yards',icon:'⭐',accent:'#fde68a',theme:'starforge',deco:[['star',50],['anvil',8],['spark',22]]},
+  {id:'coralreef',name:'Coral Cathedral',icon:'🪸',accent:'#fb7185',theme:'coralreef',deco:[['coral',24],['bubble',22],['kelp',14]]},
+  {id:'ironwood',name:'Ironwood Forest',icon:'🌲',accent:'#365314',theme:'ironwood',deco:[['pine',18],['stump',14],['bush',12]]},
+  {id:'dust',name:'Dust Bowl',icon:'🌪️',accent:'#a8a29e',theme:'dust',deco:[['dune',18],['heat',20],['cactus',8]]},
+  {id:'plasma',name:'Plasma Fields',icon:'🔆',accent:'#f472b6',theme:'plasma',deco:[['spark',40],['rift',10],['ember',12]]},
+  {id:'marble',name:'Marble Sanctum',icon:'🗿',accent:'#f5f5f4',theme:'marble',deco:[['pillar',16],['glyph',14],['statue',8]]},
+  {id:'swampfire',name:'Swampfire Fen',icon:'🔥',accent:'#65a30d',theme:'swampfire',deco:[['reed',16],['ember',16],['mist',12]]},
+  {id:'voidlake',name:'Void Lake',icon:'🟣',accent:'#7c3aed',theme:'voidlake',deco:[['hole',10],['bubble',18],['star',20]]},
+  {id:'bramble',name:'Bramble Wall',icon:'🥀',accent:'#166534',theme:'bramble',deco:[['vine',28],['bush',16],['thorn',12]]},
+  {id:'chrome',name:'Chrome Wastes',icon:'⚙️',accent:'#cbd5e1',theme:'chrome',deco:[['gear',22],['shard',14],['spark',16]]},
+  {id:'petrified',name:'Petrified Grove',icon:'🪵',accent:'#78716c',theme:'petrified',deco:[['stump',18],['pine',10],['rock',12]]},
+  {id:'blizzard',name:'Blizzard Pass',icon:'🌨️',accent:'#bae6fd',theme:'blizzard',deco:[['flake',50],['ice',14],['peak',8]]},
+  {id:'magmafall',name:'Magmafall',icon:'🧡',accent:'#ea580c',theme:'magmafall',deco:[['lava',22],['ember',26],['crack',10]]},
+  {id:'echo',name:'Echo Caves',icon:'🔊',accent:'#c4b5fd',theme:'echo',deco:[['crystal',16],['rift',12],['glyph',12]]},
+  {id:'willow',name:'Willow Shore',icon:'🍃',accent:'#86efac',theme:'willow',deco:[['reed',16],['bush',14],['wreck',6]]},
+  {id:'bloodmoon',name:'Bloodmoon Field',icon:'🌝',accent:'#e11d48',theme:'bloodmoon',deco:[['grave',14],['bloodpool',14],['cross',8]]},
+  {id:'sapphire',name:'Sapphire Grotto',icon:'💙',accent:'#2563eb',theme:'sapphire',deco:[['crystal',22],['bubble',14],['geode',10]]},
+  {id:'amber',name:'Amber Vault',icon:'🟠',accent:'#f59e0b',theme:'amber',deco:[['crystal',14],['hive',8],['spore',12]]},
+  {id:'quartz',name:'Quartz Spire',icon:'🤍',accent:'#f8fafc',theme:'quartz',deco:[['crystal',26],['shard',22],['pillar',6]]},
+  {id:'lichen',name:'Lichen Cliffs',icon:'🟢',accent:'#a3e635',theme:'lichen',deco:[['mushroom',16],['rock',14],['spore',18]]},
+  {id:'cinder',name:'Cinder Rails',icon:'🚂',accent:'#9a3412',theme:'cinder',deco:[['rail',10],['ember',20],['gear',12]]},
+  {id:'fogbank',name:'Fogbank Isles',icon:'🌁',accent:'#94a3b8',theme:'fogbank',deco:[['mist',28],['island',10],['wreck',8]]},
+  {id:'rainforest',name:'Rainforest Crown',icon:'🌴',accent:'#15803d',theme:'rainforest',deco:[['bush',22],['vine',18],['mushroom',10]]},
+  {id:'tundra',name:'Tundra Lights',icon:'🥶',accent:'#7dd3fc',theme:'tundra',deco:[['flake',36],['ice',12],['pine',10]]},
+  {id:'solar',name:'Solar Dunes',icon:'☀️',accent:'#fbbf24',theme:'solar',deco:[['dune',16],['heat',24],['spark',16]]},
+  {id:'lunar',name:'Lunar Gardens',icon:'🌛',accent:'#c7d2fe',theme:'lunar',deco:[['star',40],['bush',10],['crystal',8]]},
+  {id:'riftgate',name:'Riftgate Plaza',icon:'🚪',accent:'#a855f7',theme:'riftgate',deco:[['rift',18],['glyph',16],['hole',6]]},
+  {id:'stormdrain',name:'Stormdrain',icon:'🌀',accent:'#eab308',theme:'stormdrain',deco:[['boltmark',14],['bubble',12],['gear',10]]},
+  {id:'mossdeep',name:'Mossdeep',icon:'🪴',accent:'#3f6212',theme:'mossdeep',deco:[['bush',24],['mushroom',14],['spore',16]]},
+  {id:'goldvein',name:'Goldvein Hollow',icon:'👑',accent:'#eab308',theme:'goldvein',deco:[['rock',16],['spark',18],['crystal',10]]},
+  {id:'silverlake',name:'Silverlake',icon:'🪞',accent:'#e2e8f0',theme:'silverlake',deco:[['bubble',20],['mirageorb',12],['island',8]]},
+  {id:'coppergate',name:'Coppergate',icon:'🔶',accent:'#b45309',theme:'coppergate',deco:[['gear',16],['pillar',10],['anvil',6]]},
+  {id:'neon',name:'Neon Undercity',icon:'💡',accent:'#22d3ee',theme:'neon',deco:[['glyph',20],['spark',24],['rift',8]]},
+  {id:'phantom',name:'Phantom Yard',icon:'👻',accent:'#a78bfa',theme:'phantom',deco:[['grave',16],['mist',18],['skull',10]]},
+  {id:'dragon',name:'Dragon Roost',icon:'🐉',accent:'#dc2626',theme:'dragon',deco:[['rock',14],['ember',22],['throne',4]]},
+  {id:'serpent',name:'Serpent Canals',icon:'🐍',accent:'#4d7c0f',theme:'serpent',deco:[['kelp',18],['bubble',16],['wreck',8]]},
+  {id:'spider',name:'Spider Spires',icon:'🕷️',accent:'#57534e',theme:'spider',deco:[['vine',20],['hive',10],['mist',12]]},
+  {id:'wolf',name:'Wolf Highlands',icon:'🐺',accent:'#78716c',theme:'wolf',deco:[['pine',16],['peak',12],['stump',10]]},
+  {id:'raven',name:'Raven Spire',icon:'🐦',accent:'#0f172a',theme:'raven',deco:[['peak',12],['grave',10],['cross',8]]},
+  {id:'whale',name:'Whale Graveyard',icon:'🐋',accent:'#0ea5e9',theme:'whale',deco:[['bonepile',14],['bubble',18],['wreck',10]]},
+  {id:'bee',name:'Bee Kingdom',icon:'🐝',accent:'#facc15',theme:'bee',deco:[['hive',20],['flower',16],['spore',10]]},
+  {id:'mushroomking',name:'Mushroom Kingdom',icon:'🍄',accent:'#bbf7d0',theme:'mushroomking',deco:[['mushroom',32],['spore',28],['cyst',10]]},
+  {id:'icecrown',name:'Icecrown',icon:'❄️',accent:'#e0f2fe',theme:'icecrown',deco:[['ice',24],['throne',4],['flake',20]]},
+  {id:'sunken',name:'Sunken Throne',icon:'🧜',accent:'#06b6d4',theme:'sunken',deco:[['throne',4],['coral',18],['bubble',20]]},
+  {id:'ashpeak',name:'Ash Peak',icon:'🗻',accent:'#78716c',theme:'ashpeak',deco:[['peak',16],['ember',18],['rock',12]]},
+  {id:'vineyard',name:'Cursed Vineyard',icon:'🍇',accent:'#7e22ce',theme:'vineyard',deco:[['vine',24],['bush',12],['barrel',8]]},
+  {id:'library',name:'Lost Library',icon:'📚',accent:'#d6d3d1',theme:'library',deco:[['glyph',22],['pillar',12],['book',14]]},
+  {id:'arena',name:'Crimson Arena',icon:'🏟️',accent:'#ef4444',theme:'arena',deco:[['pillar',12],['bloodpool',10],['statue',8]]},
+  {id:'carnival',name:'Ghost Carnival',icon:'🎪',accent:'#f472b6',theme:'carnival',deco:[['balloon',16],['spark',14],['mirageorb',10]]},
+  {id:'subway',name:'Abandoned Subway',icon:'🚇',accent:'#52525b',theme:'subway',deco:[['rail',14],['gear',12],['mist',10]]},
+  {id:'orchard',name:'Frozen Orchard',icon:'🍎',accent:'#fecaca',theme:'orchard',deco:[['pine',12],['ice',10],['bush',14]]},
+  {id:'reef',name:'Abyssal Reef',icon:'🐡',accent:'#0891b2',theme:'reef',deco:[['coral',26],['kelp',16],['bubble',20]]},
+  {id:'temple',name:'Jade Temple',icon:'🛕',accent:'#14b8a6',theme:'temple',deco:[['pillar',16],['glyph',14],['statue',10]]},
+  {id:'mine',name:'Echo Mine',icon:'⛏️',accent:'#a16207',theme:'mine',deco:[['rock',22],['spark',14],['crystal',8]]},
+  {id:'harbor',name:'Ghost Harbor',icon:'⚓',accent:'#64748b',theme:'harbor',deco:[['wreck',14],['reed',12],['bubble',10]]},
+  {id:'castle',name:'Ruined Castle',icon:'🏰',accent:'#57534e',theme:'castle',deco:[['pillar',14],['throne',3],['grave',8]]},
+  {id:'meadow',name:'Star Meadow',icon:'🌼',accent:'#fde68a',theme:'meadow',deco:[['flower',24],['star',20],['bush',12]]},
+  {id:'canyon',name:'Echo Canyon',icon:'🏜️',accent:'#d97706',theme:'canyon',deco:[['rock',18],['dune',10],['heat',12]]},
+  {id:'bog',name:'Witch Bog',icon:'🧙',accent:'#365314',theme:'bog',deco:[['reed',18],['mushroom',12],['mist',16]]},
+  {id:'lab',name:'Mad Lab',icon:'🧪',accent:'#a3e635',theme:'lab',deco:[['gear',14],['spark',18],['glyph',12]]},
+  {id:'circus',name:'Void Circus',icon:'🤡',accent:'#e879f9',theme:'circus',deco:[['balloon',18],['rift',10],['star',16]]},
+  {id:'farm',name:'Haunted Farm',icon:'🚜',accent:'#a3e635',theme:'farm',deco:[['stump',12],['bush',14],['scarecrow',8]]}
+];
+
+
+function CLS(o){return {damage:1,hp:0,defense:0,speed:0,cooldown:1,range:1,dodge:0,thorns:0,lifesteal:0,crit:0,power:100,rank:'D',cost:0,shadow:false,world:'graveyard',accent:'rgba(255,255,255,.2)',accentText:'#ddd',...o}}
 function WPN(o){return {arc:1.2,knockback:200,ability:null,world:'graveyard',kind:'melee',pierce:0,multishot:1,accent:'rgba(255,255,255,.2)',accentText:'#ddd',...o}}
 function ARM(o){return {defense:0,speed:0,thorns:0,dodge:0,regen:0,world:'graveyard',accent:'rgba(255,255,255,.2)',accentText:'#ddd',...o}}
 function BOW(o){return WPN({kind:'bow',arc:0.2,range:o.range||320,cooldown:o.cooldown||0.42,knockback:80,...o})}
+function hexToPal(accent){return ['#0a1014','#121a22','#080c10',accent,accent+'66']}
+function hashStr(s){let h=2166136261; for(let i=0;i<s.length;i++){h^=s.charCodeAt(i); h=Math.imul(h,16777619)} return h>>>0}
+function pick(arr,seed){return arr[Math.abs(seed)%arr.length]}
+function rankFromPower(p){if(p>=1000)return 'SSS'; if(p>=850)return 'SS'; if(p>=700)return 'S'; if(p>=500)return 'A'; if(p>=350)return 'B'; if(p>=220)return 'C'; return 'D'}
 
-const WEAPONS = [
-  // Graveyard core
-  WPN({id:'starter',name:'Starter Sword',tag:'Basic',desc:'Sticky wooden practice blade.',price:0,color:'#c0c8d0',damage:18,range:78,arc:1.15,cooldown:0.38,knockback:180}),
-  WPN({id:'ember',name:'Ember Cleaver',tag:'Fire',desc:'Leaves a burning trail.',price:60,color:'#ff7a3d',damage:24,range:86,cooldown:0.36,ability:'firetrail'}),
-  WPN({id:'frost',name:'Frostbite Edge',tag:'Ice',desc:'Chills enemies on hit.',price:100,color:'#7dd3fc',damage:22,range:84,cooldown:0.34,ability:'frost'}),
-  WPN({id:'thunder',name:'Thunder Fang',tag:'Lightning',desc:'Chains lightning between foes.',price:160,color:'#fde047',damage:26,range:90,cooldown:0.32,ability:'lightning'}),
-  WPN({id:'vampiric',name:'Vampiric Fangblade',tag:'Lifesteal',desc:'Heal on every kill.',price:220,color:'#f472b6',damage:28,range:88,cooldown:0.34,ability:'lifesteal'}),
-  WPN({id:'chaos',name:'Chaos Reaver',tag:'Nova',desc:'Chance to unleash shockwave novas.',price:350,color:'#a78bfa',damage:36,range:105,arc:1.55,cooldown:0.3,knockback:260,ability:'nova'}),
-  WPN({id:'gale',name:'Gale Daggers',tag:'Wind',desc:'Blistering multi-hit speed.',price:380,color:'#86efac',damage:28,range:78,cooldown:0.14,knockback:160,ability:'multihit'}),
-  WPN({id:'venom',name:'Venom Whip',tag:'Poison',desc:'Toxic stacks melt foes.',price:420,color:'#a3e635',damage:38,range:118,arc:1.45,cooldown:0.32,ability:'poison'}),
-  WPN({id:'crystal',name:'Crystal Rapier',tag:'Crit',desc:'High critical chance thrusts.',price:460,color:'#67e8f9',damage:36,range:110,arc:0.85,cooldown:0.22,ability:'crit'}),
-  WPN({id:'solar',name:'Solar Pike',tag:'Beam',desc:'Piercing sunbeam line.',price:500,color:'#fcd34d',damage:44,range:190,arc:0.6,cooldown:0.36,ability:'beam'}),
-  WPN({id:'bloodthorn',name:'Bloodthorn Spear',tag:'Bleed',desc:'Stacking bleed wounds.',price:540,color:'#f87171',damage:42,range:125,arc:1.05,cooldown:0.28,ability:'bleed'}),
-  WPN({id:'mirror',name:'Mirror Blade',tag:'Aura',desc:'Damaging aura around you.',price:580,color:'#e2e8f0',damage:40,range:100,cooldown:0.28,ability:'aura'}),
-  WPN({id:'phantom',name:'Phantom Katana',tag:'Ghost',desc:'Afterimage follow-up cuts.',price:620,color:'#e9d5ff',damage:42,range:115,cooldown:0.26,ability:'afterimage'}),
-  WPN({id:'starfall',name:'Starfall Scythe',tag:'Cosmic',desc:'Stars rain on hit targets.',price:680,color:'#818cf8',damage:46,range:120,arc:1.5,cooldown:0.3,ability:'starfall'}),
-  WPN({id:'gravemaw',name:'Gravemaw Axe',tag:'Heavy',desc:'Crushing slam AoE.',price:740,color:'#fb923c',damage:72,range:120,arc:1.9,cooldown:0.52,knockback:420,ability:'slam'}),
-  WPN({id:'void',name:'Void Cleaver',tag:'Void',desc:'Pull and execute low HP.',price:820,color:'#6d28d9',damage:58,range:125,arc:1.65,cooldown:0.26,knockback:120,ability:'void'}),
-  // Abyss weapons (kept from prior)
-  WPN({id:'tide',name:'Tidebreaker',tag:'Water',world:'abyss',desc:'Splash damage on hit.',price:900,color:'#38bdf8',damage:52,range:118,cooldown:0.27,ability:'splash'}),
-  WPN({id:'quake',name:'Quake Maul',tag:'Earth',world:'abyss',desc:'Stuns enemies solid.',price:980,color:'#a8a29e',damage:64,range:112,arc:1.55,cooldown:0.4,knockback:380,ability:'stun'}),
-  WPN({id:'soul',name:'Soul Harvester',tag:'Spirit',world:'abyss',desc:'Huge kill heal.',price:1060,color:'#e879f9',damage:50,range:120,cooldown:0.26,ability:'lifesteal'}),
-  WPN({id:'prism',name:'Prism Edge',tag:'Light',world:'abyss',desc:'Wide piercing beam.',price:1140,color:'#fef08a',damage:56,range:210,arc:0.7,cooldown:0.32,ability:'beam'}),
-  WPN({id:'night',name:'Nightshard Blades',tag:'Shadow',world:'abyss',desc:'Triple afterimages.',price:1220,color:'#6366f1',damage:48,range:118,cooldown:0.24,ability:'afterimage'}),
-  WPN({id:'sunforge',name:'Sunforge Saber',tag:'Solar',world:'abyss',desc:'Kills explode.',price:1300,color:'#fb923c',damage:54,range:122,cooldown:0.28,ability:'explode'}),
-  WPN({id:'rift',name:'Riftwalker Katana',tag:'Warp',world:'abyss',desc:'Dash with every slash.',price:1400,color:'#22d3ee',damage:58,range:130,cooldown:0.25,ability:'rift'}),
-  WPN({id:'chrono',name:'Chronoblade',tag:'Time',world:'abyss',desc:'Slow nearby foes.',price:1500,color:'#f472b6',damage:55,range:124,cooldown:0.27,ability:'chronos'}),
-  WPN({id:'doom',name:'Doomcleaver',tag:'Ruin',world:'abyss',desc:'Frequent catastrophic novas.',price:1600,color:'#ef4444',damage:68,range:135,arc:1.7,cooldown:0.28,knockback:320,ability:'nova'}),
-  WPN({id:'genesis',name:'Genesis Reaper',tag:'Mythic',world:'abyss',desc:'Void pull + slam hybrid.',price:1750,color:'#fbbf24',damage:75,range:140,arc:1.75,cooldown:0.24,knockback:300,ability:'void'}),
-  // Ember Wastes — 10
-  WPN({id:'cinder',name:'Cinder Fang',tag:'Fire',world:'ember',desc:'Fast burning bites.',price:1850,color:'#fdba74',damage:62,range:115,cooldown:0.22,ability:'firetrail'}),
-  WPN({id:'magmawhip',name:'Magma Lash',tag:'Lava',world:'ember',desc:'Long molten whip + poison heat.',price:1950,color:'#f97316',damage:66,range:140,arc:1.5,cooldown:0.3,ability:'poison'}),
-  WPN({id:'ashpike',name:'Ashen Pike',tag:'Beam',world:'ember',desc:'Scorching pierce beam.',price:2050,color:'#fb923c',damage:70,range:220,arc:0.65,cooldown:0.33,ability:'beam'}),
-  WPN({id:'blazeaxe',name:'Blazefall Axe',tag:'Heavy',world:'ember',desc:'Eruptive slam.',price:2150,color:'#ea580c',damage:88,range:128,arc:1.85,cooldown:0.48,knockback:400,ability:'slam'}),
-  WPN({id:'sparkdaggers',name:'Spark Daggers',tag:'Wind',world:'ember',desc:'Frenzied multi-hit sparks.',price:2250,color:'#fbbf24',damage:48,range:90,cooldown:0.12,ability:'multihit'}),
-  WPN({id:'coalcleaver',name:'Coal Cleaver',tag:'Stun',world:'ember',desc:'Staggering coal impacts.',price:2350,color:'#78716c',damage:74,range:118,cooldown:0.34,ability:'stun'}),
-  WPN({id:'phoenixblade',name:'Phoenix Blade',tag:'Solar',world:'ember',desc:'Explosive kill chains.',price:2450,color:'#fb7185',damage:72,range:125,cooldown:0.26,ability:'explode'}),
-  WPN({id:'heatwave',name:'Heatwave Saber',tag:'Aura',world:'ember',desc:'Burning aura zone.',price:2550,color:'#f59e0b',damage:68,range:110,cooldown:0.25,ability:'aura'}),
-  WPN({id:'infernova',name:'Infernova',tag:'Nova',world:'ember',desc:'Fire novas on swings.',price:2650,color:'#dc2626',damage:80,range:138,arc:1.65,cooldown:0.27,ability:'nova'}),
-  WPN({id:'solareign',name:'Solar Reign',tag:'Mythic',world:'ember',desc:'Ultimate ember void-execute.',price:2800,color:'#fbbf24',damage:92,range:145,arc:1.7,cooldown:0.23,ability:'void'}),
-  // Frost Hollow — 10
-  WPN({id:'icicle',name:'Icicle Needle',tag:'Ice',world:'frost',desc:'Rapid chilling stabs.',price:2900,color:'#bae6fd',damage:64,range:120,arc:0.9,cooldown:0.2,ability:'frost'}),
-  WPN({id:'glacier',name:'Glacier Greatsword',tag:'Heavy',world:'frost',desc:'Frozen slam quakes.',price:3000,color:'#7dd3fc',damage:95,range:132,arc:1.9,cooldown:0.5,knockback:440,ability:'slam'}),
-  WPN({id:'rimewhip',name:'Rime Whip',tag:'Frost',world:'frost',desc:'Frostbite bleed stacks.',price:3100,color:'#67e8f9',damage:70,range:145,arc:1.4,cooldown:0.29,ability:'bleed'}),
-  WPN({id:'hailscythe',name:'Hail Scythe',tag:'Cosmic',world:'frost',desc:'Hailstone starfall.',price:3200,color:'#a5f3fc',damage:76,range:130,arc:1.5,cooldown:0.28,ability:'starfall'}),
-  WPN({id:'permafrost',name:'Permafrost Edge',tag:'Stun',world:'frost',desc:'Hard freezes on hit.',price:3300,color:'#e0f2fe',damage:78,range:122,cooldown:0.31,ability:'stun'}),
-  WPN({id:'snowdaggers',name:'Snowblind Daggers',tag:'Wind',world:'frost',desc:'Flurry of ice cuts.',price:3400,color:'#f0f9ff',damage:52,range:95,cooldown:0.11,ability:'multihit'}),
-  WPN({id:'crystalbeam',name:'Crystal Beam',tag:'Light',world:'frost',desc:'Frozen laser pierce.',price:3500,color:'#38bdf8',damage:82,range:230,arc:0.55,cooldown:0.34,ability:'beam'}),
-  WPN({id:'aurorablade',name:'Aurora Blade',tag:'Aura',world:'frost',desc:'Chilling damage aura.',price:3600,color:'#818cf8',damage:74,range:118,cooldown:0.24,ability:'aura'}),
-  WPN({id:'absolutezero',name:'Absolute Zero',tag:'Time',world:'frost',desc:'Local time freeze field.',price:3700,color:'#c4b5fd',damage:80,range:128,cooldown:0.26,ability:'chronos'}),
-  WPN({id:'everfrost',name:'Everfrost Reaver',tag:'Mythic',world:'frost',desc:'Pull, freeze, execute.',price:3900,color:'#e0e7ff',damage:100,range:150,arc:1.7,cooldown:0.22,ability:'void'}),
-  // Storm Peaks — 10
-  WPN({id:'voltedge',name:'Volt Edge',tag:'Lightning',world:'storm',desc:'Chain-happy storm steel.',price:4000,color:'#fde047',damage:78,range:125,cooldown:0.22,ability:'lightning'}),
-  WPN({id:'thundermaul',name:'Thunder Maul',tag:'Heavy',world:'storm',desc:'Concussive lightning slam.',price:4150,color:'#facc15',damage:102,range:135,arc:1.85,cooldown:0.46,knockback:450,ability:'slam'}),
-  WPN({id:'skydaggers',name:'Skyrazor Daggers',tag:'Wind',world:'storm',desc:'Lightning-fast flurry.',price:4300,color:'#fef08a',damage:56,range:98,cooldown:0.1,ability:'multihit'}),
-  WPN({id:'boltpike',name:'Bolt Pike',tag:'Beam',world:'storm',desc:'Thunderbolt beam.',price:4450,color:'#fbbf24',damage:88,range:240,arc:0.5,cooldown:0.3,ability:'beam'}),
-  WPN({id:'staticlash',name:'Static Lash',tag:'Shock',world:'storm',desc:'Shocking splash arcs.',price:4600,color:'#fcd34d',damage:80,range:148,arc:1.45,cooldown:0.27,ability:'splash'}),
-  WPN({id:'cloudburst',name:'Cloudburst Saber',tag:'Nova',world:'storm',desc:'Stormburst novas.',price:4750,color:'#eab308',damage:86,range:140,arc:1.6,cooldown:0.25,ability:'nova'}),
-  WPN({id:'galekatana',name:'Gale Katana',tag:'Warp',world:'storm',desc:'Windstep rift dashes.',price:4900,color:'#a3e635',damage:84,range:135,cooldown:0.23,ability:'rift'}),
-  WPN({id:'ionblade',name:'Ion Blade',tag:'Crit',world:'storm',desc:'Charged critical arcs.',price:5050,color:'#84cc16',damage:82,range:128,arc:1.1,cooldown:0.2,ability:'crit'}),
-  WPN({id:'tempest',name:'Tempest Scythe',tag:'Cosmic',world:'storm',desc:'Falling storm stars.',price:5200,color:'#65a30d',damage:90,range:138,arc:1.55,cooldown:0.27,ability:'starfall'}),
-  WPN({id:'godbolt',name:'Godbolt',tag:'Mythic',world:'storm',desc:'Divine void lightning hybrid.',price:5400,color:'#fefce8',damage:110,range:155,arc:1.75,cooldown:0.21,ability:'void'}),
-  // Verdant Rot — 10
-  WPN({id:'thornsword',name:'Thornsword',tag:'Nature',world:'verdant',desc:'Bleeding bramble cuts.',price:5550,color:'#a3e635',damage:86,range:128,cooldown:0.24,ability:'bleed'}),
-  WPN({id:'sporewhip',name:'Spore Whip',tag:'Poison',world:'verdant',desc:'Virulent toxic lash.',price:5700,color:'#84cc16',damage:84,range:155,arc:1.5,cooldown:0.28,ability:'poison'}),
-  WPN({id:'rootmaul',name:'Root Maul',tag:'Heavy',world:'verdant',desc:'Entangling slam.',price:5850,color:'#65a30d',damage:110,range:140,arc:1.9,cooldown:0.48,knockback:430,ability:'slam'}),
-  WPN({id:'blossom',name:'Blossom Edge',tag:'Aura',world:'verdant',desc:'Toxic blossom aura.',price:6000,color:'#bef264',damage:82,range:120,cooldown:0.23,ability:'aura'}),
-  WPN({id:'vinepike',name:'Vine Pike',tag:'Beam',world:'verdant',desc:'Piercing vine laser.',price:6150,color:'#4d7c0f',damage:94,range:245,arc:0.55,cooldown:0.32,ability:'beam'}),
-  WPN({id:'fungal',name:'Fungal Cleaver',tag:'Explode',world:'verdant',desc:'Sporeburst on kills.',price:6300,color:'#166534',damage:90,range:130,cooldown:0.26,ability:'explode'}),
-  WPN({id:'briardaggers',name:'Briar Daggers',tag:'Wind',world:'verdant',desc:'Thorny multi-hit.',price:6450,color:'#bbf7d0',damage:60,range:100,cooldown:0.1,ability:'multihit'}),
-  WPN({id:'mossblade',name:'Mossblade',tag:'Lifesteal',world:'verdant',desc:'Life-draining chlorophyll.',price:6600,color:'#86efac',damage:88,range:132,cooldown:0.24,ability:'lifesteal'}),
-  WPN({id:'canopy',name:'Canopy Scythe',tag:'Cosmic',world:'verdant',desc:'Falling seed-stars.',price:6750,color:'#22c55e',damage:96,range:142,arc:1.55,cooldown:0.26,ability:'starfall'}),
-  WPN({id:'worldtree',name:'Worldroot Reaper',tag:'Mythic',world:'verdant',desc:'Nature void execute.',price:7000,color:'#14532d',damage:118,range:158,arc:1.75,cooldown:0.2,ability:'void'}),
-  // Celestial Rift — 10
-  WPN({id:'stardust',name:'Stardust Needle',tag:'Star',world:'celestial',desc:'Brilliant crit needles.',price:7200,color:'#fde68a',damage:96,range:135,arc:0.9,cooldown:0.18,ability:'crit'}),
-  WPN({id:'nebula',name:'Nebula Whip',tag:'Cosmic',world:'celestial',desc:'Galaxy splash lashes.',price:7400,color:'#c4b5fd',damage:100,range:160,arc:1.5,cooldown:0.25,ability:'splash'}),
-  WPN({id:'comet',name:'Comet Greatsword',tag:'Heavy',world:'celestial',desc:'Comet impact slam.',price:7600,color:'#a78bfa',damage:125,range:148,arc:1.95,cooldown:0.44,knockback:480,ability:'slam'}),
-  WPN({id:'pulsar',name:'Pulsar Pike',tag:'Beam',world:'celestial',desc:'Pulsar pierce beam.',price:7800,color:'#818cf8',damage:108,range:260,arc:0.5,cooldown:0.28,ability:'beam'}),
-  WPN({id:'orbit',name:'Orbit Blades',tag:'Wind',world:'celestial',desc:'Orbital multi-hit swarm.',price:8000,color:'#e9d5ff',damage:70,range:110,cooldown:0.09,ability:'multihit'}),
-  WPN({id:'eclipse',name:'Eclipse Katana',tag:'Ghost',world:'celestial',desc:'Shadow-sun afterimages.',price:8200,color:'#6366f1',damage:104,range:145,cooldown:0.2,ability:'afterimage'}),
-  WPN({id:'supernova',name:'Supernova',tag:'Nova',world:'celestial',desc:'Constant star novas.',price:8400,color:'#f472b6',damage:112,range:150,arc:1.7,cooldown:0.22,ability:'nova'}),
-  WPN({id:'singularity',name:'Singularity Edge',tag:'Void',world:'celestial',desc:'Black-hole pull execute.',price:8600,color:'#4c1d95',damage:120,range:155,arc:1.7,cooldown:0.2,ability:'void'}),
-  WPN({id:'timelace',name:'Timelace Saber',tag:'Time',world:'celestial',desc:'Rewinds enemy speed.',price:8800,color:'#f9a8d4',damage:106,range:140,cooldown:0.21,ability:'chronos'}),
-  WPN({id:'creation',name:"Creation's Edge",tag:'Mythic',world:'celestial',desc:'The final blade. Everything.',price:9200,color:'#fbbf24',damage:140,range:170,arc:1.85,cooldown:0.18,knockback:360,ability:'void'}),
-  // Shadowfen — bows era (10)
-  BOW({id:'oakbow',name:'Oak Longbow',tag:'Bow',world:'shadowfen',desc:'Story starter bow. Clean long shots.',price:9400,color:'#a3784a',damage:95,cooldown:0.4,ability:null}),
-  BOW({id:'fenbow',name:'Fen Whisper Bow',tag:'Bow',world:'shadowfen',desc:'Poison-tipped marsh arrows.',price:9600,color:'#64748b',damage:105,cooldown:0.38,ability:'poison'}),
-  BOW({id:'mistbow',name:'Mist Piercer',tag:'Bow',world:'shadowfen',desc:'Pierces through two foes.',price:9800,color:'#94a3b8',damage:100,cooldown:0.4,pierce:2,ability:null}),
-  BOW({id:'bogbow',name:'Bogsnap Bow',tag:'Bow',world:'shadowfen',desc:'Bleed stacks on impact.',price:10000,color:'#78716c',damage:110,cooldown:0.36,ability:'bleed'}),
-  BOW({id:'reedbow',name:'Reedstorm Bow',tag:'Bow',world:'shadowfen',desc:'Triple reed volley.',price:10200,color:'#a8a29e',damage:78,cooldown:0.34,multishot:3,ability:'multihit'}),
-  BOW({id:'shadebow',name:'Shade Bow',tag:'Bow',world:'shadowfen',desc:'Critical shadow shafts.',price:10400,color:'#475569',damage:115,cooldown:0.35,ability:'crit'}),
-  BOW({id:'mirebow',name:'Mireburst Bow',tag:'Bow',world:'shadowfen',desc:'Splash toxin on hit.',price:10600,color:'#334155',damage:112,cooldown:0.37,ability:'splash'}),
-  BOW({id:'fogbow',name:'Fogcaller Bow',tag:'Bow',world:'shadowfen',desc:'Slows packs with chronos mist.',price:10800,color:'#1e293b',damage:118,cooldown:0.36,ability:'chronos'}),
-  BOW({id:'willowbow',name:'Willowheart Bow',tag:'Bow',world:'shadowfen',desc:'Lifesteal shots.',price:11000,color:'#57534e',damage:120,cooldown:0.34,ability:'lifesteal'}),
-  BOW({id:'nightlongbow',name:'Nightlong Bow',tag:'Mythic',world:'shadowfen',desc:'Exploding night arrows.',price:11500,color:'#0f172a',damage:135,cooldown:0.32,pierce:1,ability:'explode'}),
-  // Crystal Caverns (10)
-  BOW({id:'quartzbow',name:'Quartz Bow',tag:'Bow',world:'crystal',desc:'Refracting crystal shafts.',price:11800,color:'#a5f3fc',damage:125,cooldown:0.34,ability:'splash'}),
-  BOW({id:'prismbow',name:'Prism Longbow',tag:'Bow',world:'crystal',desc:'Beam-like light arrows.',price:12100,color:'#67e8f9',damage:130,cooldown:0.36,ability:'beam'}),
-  BOW({id:'geodebow',name:'Geode Bow',tag:'Bow',world:'crystal',desc:'Stunning mineral tips.',price:12400,color:'#22d3ee',damage:128,cooldown:0.38,ability:'stun'}),
-  BOW({id:'shardbow',name:'Shardstorm Bow',tag:'Bow',world:'crystal',desc:'Five crystal needles.',price:12700,color:'#06b6d4',damage:85,cooldown:0.33,multishot:5,ability:null}),
-  BOW({id:'opalbow',name:'Opal Crit Bow',tag:'Bow',world:'crystal',desc:'Rainbow criticals.',price:13000,color:'#0891b2',damage:132,cooldown:0.32,ability:'crit'}),
-  BOW({id:'sapphirebow',name:'Sapphire Frostbow',tag:'Bow',world:'crystal',desc:'Chilling crystal frost.',price:13300,color:'#0e7490',damage:136,cooldown:0.34,ability:'frost'}),
-  BOW({id:'amethystbow',name:'Amethyst Voidbow',tag:'Bow',world:'crystal',desc:'Pulling void tips.',price:13600,color:'#a78bfa',damage:140,cooldown:0.33,ability:'void'}),
-  BOW({id:'diamondbow',name:'Diamond Piercer',tag:'Bow',world:'crystal',desc:'Pierces entire lines.',price:13900,color:'#e0f2fe',damage:138,cooldown:0.35,pierce:4,ability:null}),
-  BOW({id:'starcrystal',name:'Starcrystal Bow',tag:'Bow',world:'crystal',desc:'Starfall on impact.',price:14200,color:'#c4b5fd',damage:145,cooldown:0.32,ability:'starfall'}),
-  BOW({id:'crowncrystal',name:'Crown Crystal Bow',tag:'Mythic',world:'crystal',desc:'Nova-tipped mythic bow.',price:14800,color:'#f0abfc',damage:160,cooldown:0.3,pierce:2,ability:'nova'}),
-  // Bone Isles (10)
-  BOW({id:'ribbow',name:'Ribcage Bow',tag:'Bow',world:'boneisles',desc:'Bone shafts that bleed.',price:15200,color:'#e7e5e4',damage:145,cooldown:0.33,ability:'bleed'}),
-  BOW({id:'skullbow',name:'Skullshot Bow',tag:'Bow',world:'boneisles',desc:'Exploding skull tips.',price:15600,color:'#d6d3d1',damage:150,cooldown:0.34,ability:'explode'}),
-  BOW({id:'femurbow',name:'Femur Greatbow',tag:'Bow',world:'boneisles',desc:'Heavy stun bolts.',price:16000,color:'#a8a29e',damage:165,cooldown:0.42,ability:'slam'}),
-  BOW({id:'spinebow',name:'Spine Piercer',tag:'Bow',world:'boneisles',desc:'Spinal pierce chain.',price:16400,color:'#78716c',damage:152,cooldown:0.32,pierce:3,ability:null}),
-  BOW({id:'jawbow',name:'Jawsnap Bow',tag:'Bow',world:'boneisles',desc:'Multishot teeth.',price:16800,color:'#57534e',damage:100,cooldown:0.3,multishot:4,ability:null}),
-  BOW({id:'marrowbow',name:'Marrow Bow',tag:'Bow',world:'boneisles',desc:'Lifesteal marrow tips.',price:17200,color:'#fca5a5',damage:155,cooldown:0.31,ability:'lifesteal'}),
-  BOW({id:'gravebow',name:'Gravewind Bow',tag:'Bow',world:'boneisles',desc:'Chronos bone dust.',price:17600,color:'#fecaca',damage:158,cooldown:0.32,ability:'chronos'}),
-  BOW({id:'wraithbow',name:'Wraithbone Bow',tag:'Bow',world:'boneisles',desc:'Ghost afterimage volley.',price:18000,color:'#e9d5ff',damage:150,cooldown:0.3,multishot:2,ability:'afterimage'}),
-  BOW({id:'lichbow',name:'Lich Longbow',tag:'Bow',world:'boneisles',desc:'Poison + pierce.',price:18400,color:'#86efac',damage:162,cooldown:0.31,pierce:2,ability:'poison'}),
-  BOW({id:'deathlongbow',name:'Deathlong Bow',tag:'Mythic',world:'boneisles',desc:'Void execute arrows.',price:19200,color:'#fafaf9',damage:180,cooldown:0.28,pierce:2,ability:'void'}),
-  // Mirage Dunes (10)
-  BOW({id:'sandbow',name:'Sandspire Bow',tag:'Bow',world:'mirage',desc:'Scorching dune arrows.',price:19800,color:'#fde68a',damage:168,cooldown:0.3,ability:'firetrail'}),
-  BOW({id:'heatbow',name:'Heatwave Bow',tag:'Bow',world:'mirage',desc:'Burning aura tips.',price:20400,color:'#fbbf24',damage:170,cooldown:0.3,ability:'aura'}),
-  BOW({id:'miragebow',name:'Mirage Twinbow',tag:'Bow',world:'mirage',desc:'Phantom double shot.',price:21000,color:'#f59e0b',damage:140,cooldown:0.28,multishot:2,ability:'afterimage'}),
-  BOW({id:'dune bow',name:'Dunestrike Bow',tag:'Bow',world:'mirage',desc:'Stun + splash sand.',price:21600,color:'#d97706',damage:175,cooldown:0.32,ability:'stun'}),
-  BOW({id:'oasisbow',name:'Oasis Bow',tag:'Bow',world:'mirage',desc:'Healing steal shafts.',price:22200,color:'#86efac',damage:172,cooldown:0.29,ability:'lifesteal'}),
-  BOW({id:'solar bow',name:'Solar Mirage Bow',tag:'Bow',world:'mirage',desc:'Sunbeam arrows.',price:22800,color:'#fcd34d',damage:180,cooldown:0.3,ability:'beam'}),
-  BOW({id:'phantom bow',name:'Phantom Dune Bow',tag:'Bow',world:'mirage',desc:'Crit mirages.',price:23400,color:'#fdba74',damage:178,cooldown:0.27,ability:'crit'}),
-  BOW({id:'siroccobow',name:'Sirocco Bow',tag:'Bow',world:'mirage',desc:'Five wind needles.',price:24000,color:'#fb923c',damage:110,cooldown:0.26,multishot:5,ability:null}),
-  BOW({id:'glassbow',name:'Glassfire Bow',tag:'Bow',world:'mirage',desc:'Exploding glass tips.',price:24600,color:'#ea580c',damage:185,cooldown:0.28,pierce:1,ability:'explode'}),
-  BOW({id:'sultanbow',name:'Sultan`s Bow',tag:'Mythic',world:'mirage',desc:'Royal nova volleys.',price:25500,color:'#fef3c7',damage:200,cooldown:0.25,pierce:2,multishot:2,ability:'nova'}),
-  // Nether Crown (10)
-  BOW({id:'ashenbow',name:'Ashen Throne Bow',tag:'Bow',world:'nether',desc:'Royal fire arrows.',price:26500,color:'#fb7185',damage:190,cooldown:0.27,ability:'firetrail'}),
-  BOW({id:'bloodbow',name:'Bloodcrown Bow',tag:'Bow',world:'nether',desc:'Bleed monarchy.',price:27500,color:'#f43f5e',damage:195,cooldown:0.26,ability:'bleed'}),
-  BOW({id:'ruinbow',name:'Ruin Piercer',tag:'Bow',world:'nether',desc:'Pierces everything.',price:28500,color:'#e11d48',damage:200,cooldown:0.28,pierce:5,ability:null}),
-  BOW({id:'hellbow',name:'Hellstorm Bow',tag:'Bow',world:'nether',desc:'Quad hell volley.',price:29500,color:'#be123c',damage:130,cooldown:0.24,multishot:4,ability:'explode'}),
-  BOW({id:'doom bow',name:'Doomreign Bow',tag:'Bow',world:'nether',desc:'Constant novas.',price:30500,color:'#9f1239',damage:210,cooldown:0.26,ability:'nova'}),
-  BOW({id:'voidbow',name:'Voidcrown Bow',tag:'Bow',world:'nether',desc:'Execute the weak.',price:31500,color:'#6d28d9',damage:215,cooldown:0.25,pierce:2,ability:'void'}),
-  BOW({id:'chaosbow',name:'Chaos Regalia Bow',tag:'Bow',world:'nether',desc:'Lightning + splash.',price:32500,color:'#a78bfa',damage:205,cooldown:0.24,ability:'lightning'}),
-  BOW({id:'eternitybow',name:'Eternity Bow',tag:'Bow',world:'nether',desc:'Time-lock arrows.',price:33500,color:'#f9a8d4',damage:208,cooldown:0.24,ability:'chronos'}),
-  BOW({id:'sovereignbow',name:'Sovereign Bow',tag:'Bow',world:'nether',desc:'Crit + lifesteal.',price:34500,color:'#fda4af',damage:220,cooldown:0.23,ability:'crit'}),
-  BOW({id:'finalbow',name:'Crown of Arrows',tag:'Mythic',world:'nether',desc:'The last bow. Multishot void ruin.',price:36000,color:'#fff1f2',damage:240,cooldown:0.2,pierce:3,multishot:3,ability:'void'}),
-  // Aether Spire 10
-  BOW({id:'cloudbow',name:'Cloud Piercer',tag:'Bow',world:'aether',desc:'Light wind shafts.',price:38000,color:'#bae6fd',damage:250,cooldown:0.22,pierce:2,ability:null}),
-  BOW({id:'galebow',name:'Gale Volley',tag:'Bow',world:'aether',desc:'Five sky needles.',price:39500,color:'#7dd3fc',damage:160,cooldown:0.2,multishot:5,ability:null}),
-  BOW({id:'skyshard',name:'Skyshard Bow',tag:'Bow',world:'aether',desc:'Crystal wind crits.',price:41000,color:'#38bdf8',damage:260,cooldown:0.21,ability:'crit'}),
-  BOW({id:'zephyrbow',name:'Zephyr Bow',tag:'Bow',world:'aether',desc:'Chronos breeze.',price:42500,color:'#0ea5e9',damage:255,cooldown:0.21,ability:'chronos'}),
-  BOW({id:'cumulus',name:'Cumulus Bow',tag:'Bow',world:'aether',desc:'Splash rain tips.',price:44000,color:'#0284c7',damage:265,cooldown:0.22,ability:'splash'}),
-  BOW({id:'nimbow',name:'Nimbus Bow',tag:'Bow',world:'aether',desc:'Lightning chains.',price:45500,color:'#0369a1',damage:270,cooldown:0.2,ability:'lightning'}),
-  BOW({id:'aetherbeam',name:'Aether Beam Bow',tag:'Bow',world:'aether',desc:'Sky laser arrows.',price:47000,color:'#e0f2fe',damage:275,cooldown:0.23,ability:'beam'}),
-  BOW({id:'driftbow',name:'Driftbow',tag:'Bow',world:'aether',desc:'Rift-step shots.',price:48500,color:'#f0f9ff',damage:268,cooldown:0.2,ability:'rift'}),
-  BOW({id:'stratus',name:'Stratus Nova',tag:'Bow',world:'aether',desc:'Cloud novas.',price:50000,color:'#7dd3fc',damage:280,cooldown:0.2,ability:'nova'}),
-  BOW({id:'spirebow',name:'Spire Crown Bow',tag:'Mythic',world:'aether',desc:'Mythic sky void.',price:52000,color:'#fff',damage:300,cooldown:0.18,pierce:3,multishot:2,ability:'void'}),
-  // Tidal Grave 10
-  BOW({id:'tidebow',name:'Tide Bow',tag:'Bow',world:'tidal',desc:'Salt splash arrows.',price:54000,color:'#38bdf8',damage:290,cooldown:0.2,ability:'splash'}),
-  BOW({id:'coralbow',name:'Coral Longbow',tag:'Bow',world:'tidal',desc:'Bleeding barbs.',price:56000,color:'#fb7185',damage:295,cooldown:0.2,ability:'bleed'}),
-  BOW({id:'abyssbow2',name:'Deep Abyss Bow',tag:'Bow',world:'tidal',desc:'Void undertow.',price:58000,color:'#6366f1',damage:305,cooldown:0.19,ability:'void'}),
-  BOW({id:'tridentbow',name:'Trident Bow',tag:'Bow',world:'tidal',desc:'Triple tides.',price:60000,color:'#22d3ee',damage:200,cooldown:0.18,multishot:3,pierce:1,ability:null}),
-  BOW({id:'pearlbow',name:'Pearl Crit Bow',tag:'Bow',world:'tidal',desc:'Pearl criticals.',price:62000,color:'#e0f2fe',damage:310,cooldown:0.19,ability:'crit'}),
-  BOW({id:'kelpbow',name:'Kelp Lash Bow',tag:'Bow',world:'tidal',desc:'Poison kelp tips.',price:64000,color:'#4ade80',damage:300,cooldown:0.2,ability:'poison'}),
-  BOW({id:'whirlbow',name:'Whirlpool Bow',tag:'Bow',world:'tidal',desc:'Pulling currents.',price:66000,color:'#0ea5e9',damage:315,cooldown:0.19,ability:'void'}),
-  BOW({id:'sirenbow',name:'Siren Bow',tag:'Bow',world:'tidal',desc:'Lifesteal song.',price:68000,color:'#f9a8d4',damage:308,cooldown:0.18,ability:'lifesteal'}),
-  BOW({id:'reefbow',name:'Reefbreaker',tag:'Bow',world:'tidal',desc:'Stun shells.',price:70000,color:'#a78bfa',damage:320,cooldown:0.21,ability:'stun'}),
-  BOW({id:'leviathan',name:'Leviathan Bow',tag:'Mythic',world:'tidal',desc:'Ocean mythic nova.',price:74000,color:'#67e8f9',damage:340,cooldown:0.17,pierce:3,ability:'nova'}),
-  // Blight Nest 10
-  BOW({id:'sporebow',name:'Spore Bow',tag:'Bow',world:'blight',desc:'Toxic clouds.',price:76000,color:'#a3e635',damage:330,cooldown:0.19,ability:'poison'}),
-  BOW({id:'chitinbow',name:'Chitin Bow',tag:'Bow',world:'blight',desc:'Bleed spines.',price:79000,color:'#84cc16',damage:335,cooldown:0.18,ability:'bleed'}),
-  BOW({id:'plaguebow',name:'Plague Volley',tag:'Bow',world:'blight',desc:'Quad plague.',price:82000,color:'#65a30d',damage:220,cooldown:0.17,multishot:4,ability:'poison'}),
-  BOW({id:'hivebow',name:'Hive Bow',tag:'Bow',world:'blight',desc:'Exploding sacs.',price:85000,color:'#4d7c0f',damage:340,cooldown:0.18,ability:'explode'}),
-  BOW({id:'venombow2',name:'Venom Queen Bow',tag:'Bow',world:'blight',desc:'Heavy venom.',price:88000,color:'#166534',damage:350,cooldown:0.18,pierce:2,ability:'poison'}),
-  BOW({id:'rotbow',name:'Rot Nova Bow',tag:'Bow',world:'blight',desc:'Rot novas.',price:91000,color:'#14532d',damage:345,cooldown:0.17,ability:'nova'}),
-  BOW({id:'cystbow',name:'Cyst Piercer',tag:'Bow',world:'blight',desc:'Deep pierce.',price:94000,color:'#bbf7d0',damage:338,cooldown:0.18,pierce:4,ability:null}),
-  BOW({id:'larvabow',name:'Larva Bow',tag:'Bow',world:'blight',desc:'Multihit swarm.',price:97000,color:'#86efac',damage:230,cooldown:0.16,multishot:5,ability:'multihit'}),
-  BOW({id:'blightbeam',name:'Blight Beam',tag:'Bow',world:'blight',desc:'Acid beam tips.',price:100000,color:'#d9f99d',damage:355,cooldown:0.19,ability:'beam'}),
-  BOW({id:'broodbow',name:'Broodmother Bow',tag:'Mythic',world:'blight',desc:'Hive mythic void.',price:106000,color:'#ecfccb',damage:380,cooldown:0.16,pierce:3,multishot:2,ability:'void'}),
-  // Magma Forge 10
-  BOW({id:'slagbow',name:'Slag Bow',tag:'Bow',world:'forge',desc:'Molten splash.',price:110000,color:'#fb923c',damage:370,cooldown:0.17,ability:'splash'}),
-  BOW({id:'anvilbow',name:'Anvil Bow',tag:'Bow',world:'forge',desc:'Stun hammers.',price:114000,color:'#f97316',damage:380,cooldown:0.2,ability:'stun'}),
-  BOW({id:'emberbow2',name:'Forge Ember Bow',tag:'Bow',world:'forge',desc:'Fire trails.',price:118000,color:'#ea580c',damage:375,cooldown:0.17,ability:'firetrail'}),
-  BOW({id:'sparksbow',name:'Sparkstorm',tag:'Bow',world:'forge',desc:'Five sparks.',price:122000,color:'#fbbf24',damage:250,cooldown:0.15,multishot:5,ability:'lightning'}),
-  BOW({id:'crucible',name:'Crucible Bow',tag:'Bow',world:'forge',desc:'Exploding ore.',price:126000,color:'#f59e0b',damage:390,cooldown:0.17,ability:'explode'}),
-  BOW({id:'magma bow',name:'Magma Greatbow',tag:'Bow',world:'forge',desc:'Heavy slam tips.',price:130000,color:'#dc2626',damage:400,cooldown:0.22,ability:'slam'}),
-  BOW({id:'cinderbow2',name:'Cinder Crit',tag:'Bow',world:'forge',desc:'Crit cinders.',price:134000,color:'#fdba74',damage:385,cooldown:0.16,ability:'crit'}),
-  BOW({id:'smeltbow',name:'Smelter Bow',tag:'Bow',world:'forge',desc:'Aura heat.',price:138000,color:'#fed7aa',damage:378,cooldown:0.16,ability:'aura'}),
-  BOW({id:'ironbow',name:'Ironbloom Bow',tag:'Bow',world:'forge',desc:'Lifesteal slag.',price:142000,color:'#94a3b8',damage:388,cooldown:0.16,ability:'lifesteal'}),
-  BOW({id:'godforge',name:'Godforge Bow',tag:'Mythic',world:'forge',desc:'Forge mythic void.',price:150000,color:'#fff7ed',damage:420,cooldown:0.15,pierce:3,ability:'void'}),
-  // Omega Gate 10
-  BOW({id:'nullbow',name:'Null Bow',tag:'Bow',world:'omega',desc:'Reality pierce.',price:160000,color:'#e879f9',damage:430,cooldown:0.15,pierce:5,ability:null}),
-  BOW({id:'fractalbow',name:'Fractal Volley',tag:'Bow',world:'omega',desc:'Six fractals.',price:170000,color:'#d946ef',damage:280,cooldown:0.14,multishot:6,ability:null}),
-  BOW({id:'chronobow2',name:'Omega Chrono',tag:'Bow',world:'omega',desc:'Time lock.',price:180000,color:'#c026d3',damage:440,cooldown:0.15,ability:'chronos'}),
-  BOW({id:'singbow',name:'Singularity Bow',tag:'Bow',world:'omega',desc:'Void execute.',price:190000,color:'#a21caf',damage:450,cooldown:0.14,ability:'void'}),
-  BOW({id:'omnibow',name:'Omni Nova Bow',tag:'Bow',world:'omega',desc:'Endless novas.',price:200000,color:'#86198f',damage:460,cooldown:0.14,ability:'nova'}),
-  BOW({id:'starbow2',name:'Starfall Omega',tag:'Bow',world:'omega',desc:'Cosmic rain.',price:210000,color:'#f5d0fe',damage:455,cooldown:0.14,ability:'starfall'}),
-  BOW({id:'prismbow2',name:'Prism Omega',tag:'Bow',world:'omega',desc:'Beam truth.',price:220000,color:'#f0abfc',damage:465,cooldown:0.15,ability:'beam'}),
-  BOW({id:'echo bow',name:'Echo Bow',tag:'Bow',world:'omega',desc:'Afterimage volley.',price:230000,color:'#e9d5ff',damage:300,cooldown:0.13,multishot:3,ability:'afterimage'}),
-  BOW({id:'fatebow',name:'Fate Crit Bow',tag:'Bow',world:'omega',desc:'Destined crits.',price:240000,color:'#ddd6fe',damage:470,cooldown:0.13,ability:'crit'}),
-  BOW({id:'omegabow',name:'Omega Crown',tag:'Mythic',world:'omega',desc:'The final shot.',price:260000,color:'#faf5ff',damage:500,cooldown:0.12,pierce:5,multishot:3,ability:'void'}),
-  // Story-only toys (never sold / never unlock in normal)
-  WPN({id:'story_stick',name:'Story Stick',tag:'Story',world:'story',desc:'Story-only starter.',price:999999,color:'#a3e635',damage:22,range:80,cooldown:0.35,storyOnly:true}),
-  BOW({id:'story_oak',name:'Story Oak Bow',tag:'Story',world:'story',desc:'Story-only bow.',price:999999,color:'#a3784a',damage:40,cooldown:0.4,storyOnly:true}),
-  BOW({id:'story_captain',name:'Captain`s Gift',tag:'Story',world:'story',desc:'Story-only captain bow.',price:999999,color:'#38bdf8',damage:55,cooldown:0.36,pierce:1,storyOnly:true}),
-  WPN({id:'story_relic',name:'Story Relic Blade',tag:'Story',world:'story',desc:'Story-only relic.',price:999999,color:'#fbbf24',damage:70,range:110,cooldown:0.28,ability:'nova',storyOnly:true})
-];
-WEAPONS.forEach(w=>{ if(w.id.includes(' ')) w.id=w.id.replace(/\s+/g,''); });
-const _sb=WEAPONS.find(w=>w.name&&w.name.includes('Sultan')); if(_sb){_sb.id='sultanbow'; _sb.name="Sultan's Bow"}
-const _cg=WEAPONS.find(w=>w.id==='story_captain'||(w.name&&w.name.includes('Captain'))); if(_cg){_cg.id='story_captain'; _cg.name="Captain's Gift"}
+const WORLDS=[];
+const WEAPONS=[];
+const ARMORS=[];
+const CLASSES=[];
+const WORLD_ENEMIES={};
+const THEME_PAL={};
+const THEME_DECO={};
 
-const ARMORS = [
-  ARM({id:'leaf',name:'Leaf Wrap',tag:'Starter',desc:'Better than nothing.',price:0,color:'#86efac',hp:0}),
-  ARM({id:'bark',name:'Bark Plate',tag:'Wood',desc:'Extra durability.',price:75,color:'#a3784a',hp:35,defense:0.08}),
-  ARM({id:'iron',name:'Iron Shell',tag:'Heavy',desc:'High defense, slower.',price:160,color:'#94a3b8',hp:55,defense:0.18,speed:-25}),
-  ARM({id:'spirit',name:'Spirit Veil',tag:'Dodge',desc:'Phase past hits.',price:220,color:'#c4b5fd',hp:25,defense:0.06,speed:20,dodge:0.18}),
-  ARM({id:'dragon',name:'Dragon Scale',tag:'Thorns',desc:'HP + reflect.',price:340,color:'#f97316',hp:80,defense:0.14,thorns:12,dodge:0.05}),
-  // Abyss 5 already existed as extra set — keep coral..oblivion as abyss-tagged extras beyond original 5? User had 10 abyss armors before. Keep world tags.
-  ARM({id:'coral',name:'Coral Mail',tag:'Reef',world:'abyss',desc:'Balanced coral plate.',price:400,color:'#fb7185',hp:70,defense:0.12,speed:8,thorns:4,dodge:0.04}),
-  ARM({id:'magma',name:'Magma Carapace',tag:'Fire',world:'abyss',desc:'Molten thorns.',price:480,color:'#f97316',hp:90,defense:0.16,speed:-10,thorns:18}),
-  ARM({id:'frostguard',name:'Frostguard',tag:'Ice',world:'abyss',desc:'Icy poise.',price:560,color:'#7dd3fc',hp:95,defense:0.2,speed:-5,dodge:0.06}),
-  ARM({id:'windweave',name:'Windweave Cloak',tag:'Gale',world:'abyss',desc:'Speed & dodge.',price:640,color:'#86efac',hp:55,defense:0.08,speed:45,dodge:0.24}),
-  ARM({id:'shadowcloak',name:'Shadow Cloak',tag:'Shade',world:'abyss',desc:'Hard to pin.',price:720,color:'#818cf8',hp:65,defense:0.1,speed:30,dodge:0.28,regen:1}),
-  // Actually user wanted 5 armor PER new world. Abyss already had armors. For the 5 NEW worlds:
-  // Ember 5
-  ARM({id:'embermail',name:'Ember Mail',tag:'Ash',world:'ember',desc:'Heat-tempered plate.',price:1500,color:'#fb923c',hp:110,defense:0.18,thorns:16,regen:1}),
-  ARM({id:'cindercloak',name:'Cinder Cloak',tag:'Speed',world:'ember',desc:'Ashen speed weave.',price:1650,color:'#fdba74',hp:80,defense:0.1,speed:35,dodge:0.16}),
-  ARM({id:'lavashell',name:'Lava Shell',tag:'Tank',world:'ember',desc:'Molten fortress.',price:1800,color:'#ea580c',hp:160,defense:0.26,speed:-35,thorns:22}),
-  ARM({id:'sparkveil',name:'Spark Veil',tag:'Dodge',world:'ember',desc:'Flickering sparks.',price:1950,color:'#fbbf24',hp:90,defense:0.12,speed:25,dodge:0.22,regen:2}),
-  ARM({id:'solarplate',name:'Solar Plate',tag:'Mythic',world:'ember',desc:'Sunforged endplate.',price:2200,color:'#f59e0b',hp:150,defense:0.24,speed:10,thorns:18,dodge:0.1,regen:3}),
-  // Frost 5
-  ARM({id:'rimewrap',name:'Rime Wrap',tag:'Ice',world:'frost',desc:'Chilled padding.',price:2400,color:'#bae6fd',hp:120,defense:0.2,speed:5,dodge:0.08}),
-  ARM({id:'glacierplate',name:'Glacier Plate',tag:'Tank',world:'frost',desc:'Iceberg armor.',price:2600,color:'#7dd3fc',hp:180,defense:0.3,speed:-40,thorns:10}),
-  ARM({id:'snowcloak',name:'Snowcloak',tag:'Dodge',world:'frost',desc:'Blizzard step.',price:2800,color:'#e0f2fe',hp:95,defense:0.12,speed:40,dodge:0.26,regen:2}),
-  ARM({id:'crystalmail',name:'Crystal Mail',tag:'Balance',world:'frost',desc:'Faceted defense.',price:3000,color:'#67e8f9',hp:140,defense:0.22,speed:15,dodge:0.12,regen:2}),
-  ARM({id:'everplate',name:'Everfrost Plate',tag:'Mythic',world:'frost',desc:'Unmelting aegis.',price:3300,color:'#c4b5fd',hp:170,defense:0.28,speed:0,thorns:16,dodge:0.1,regen:4}),
-  // Storm 5
-  ARM({id:'staticmail',name:'Static Mail',tag:'Shock',world:'storm',desc:'Charged plating.',price:3500,color:'#fde047',hp:130,defense:0.2,speed:15,thorns:14,regen:2}),
-  ARM({id:'stormcloak',name:'Stormcloak',tag:'Speed',world:'storm',desc:'Ride the gale.',price:3750,color:'#fef08a',hp:100,defense:0.12,speed:50,dodge:0.24}),
-  ARM({id:'thunderplate',name:'Thunder Plate',tag:'Tank',world:'storm',desc:'Bolt-hardened bulk.',price:4000,color:'#eab308',hp:200,defense:0.32,speed:-45,thorns:20}),
-  ARM({id:'ionveil',name:'Ion Veil',tag:'Dodge',world:'storm',desc:'Phase through arcs.',price:4250,color:'#a3e635',hp:110,defense:0.14,speed:30,dodge:0.28,regen:3}),
-  ARM({id:'skyforge',name:'Skyforge Aegis',tag:'Mythic',world:'storm',desc:'Peak stormguard.',price:4600,color:'#fefce8',hp:180,defense:0.26,speed:20,thorns:18,dodge:0.14,regen:4}),
-  // Verdant 5
-  ARM({id:'leafmail',name:'Living Leafmail',tag:'Nature',world:'verdant',desc:'Regenerating foliage.',price:4800,color:'#a3e635',hp:140,defense:0.18,speed:20,regen:5,dodge:0.1}),
-  ARM({id:'barkiron',name:'Ironbark Shell',tag:'Tank',world:'verdant',desc:'Petrified trunk.',price:5100,color:'#65a30d',hp:210,defense:0.34,speed:-40,thorns:24}),
-  ARM({id:'sporecloak',name:'Spore Cloak',tag:'Dodge',world:'verdant',desc:'Cloudstep spores.',price:5400,color:'#84cc16',hp:115,defense:0.14,speed:35,dodge:0.3,regen:3}),
-  ARM({id:'vineguard',name:'Vineguard',tag:'Thorns',world:'verdant',desc:'Lashing vines.',price:5700,color:'#4d7c0f',hp:160,defense:0.22,speed:10,thorns:28,regen:3}),
-  ARM({id:'worldmail',name:'Worldroot Mail',tag:'Mythic',world:'verdant',desc:'Ancient living armor.',price:6100,color:'#14532d',hp:200,defense:0.28,speed:15,thorns:22,dodge:0.12,regen:6}),
-  // Celestial 5
-  ARM({id:'stardustmail',name:'Stardust Mail',tag:'Star',world:'celestial',desc:'Constellation weave.',price:6500,color:'#fde68a',hp:170,defense:0.22,speed:25,dodge:0.16,regen:4}),
-  ARM({id:'nebula cloak',name:'Nebula Mantle',tag:'Cosmic',world:'celestial',desc:'Drifting starfog.',price:6900,color:'#c4b5fd',hp:140,defense:0.16,speed:45,dodge:0.32,regen:4}),
-  ARM({id:'cometplate',name:'Comet Plate',tag:'Tank',world:'celestial',desc:'Meteoric bulk.',price:7300,color:'#a78bfa',hp:240,defense:0.36,speed:-30,thorns:26,regen:3}),
-  ARM({id:'voidmail',name:'Voidwoven Mail',tag:'Void',world:'celestial',desc:'Reality-bent shell.',price:7700,color:'#6366f1',hp:190,defense:0.28,speed:20,thorns:20,dodge:0.18,regen:5}),
-  ARM({id:'creationaegis',name:'Creation Aegis',tag:'Mythic',world:'celestial',desc:'The last armor.',price:8500,color:'#fbbf24',hp:260,defense:0.38,speed:15,thorns:30,dodge:0.15,regen:7}),
-  // Shadowfen 5
-  ARM({id:'marshwrap',name:'Marsh Wrap',tag:'Fen',world:'shadowfen',desc:'Damp ranger padding.',price:9000,color:'#64748b',hp:180,defense:0.2,speed:25,dodge:0.14,regen:3}),
-  ARM({id:'reedmail',name:'Reed Mail',tag:'Balance',world:'shadowfen',desc:'Flexible reed plates.',price:9500,color:'#94a3b8',hp:200,defense:0.24,speed:15,thorns:12,regen:3}),
-  ARM({id:'fogcloak',name:'Fogcloak',tag:'Dodge',world:'shadowfen',desc:'Vanish in mist.',price:10000,color:'#475569',hp:160,defense:0.16,speed:50,dodge:0.34,regen:4}),
-  ARM({id:'bogplate',name:'Bog Plate',tag:'Tank',world:'shadowfen',desc:'Heavy fen iron.',price:10500,color:'#334155',hp:280,defense:0.36,speed:-35,thorns:24,regen:2}),
-  ARM({id:'nightfen',name:'Nightfen Aegis',tag:'Mythic',world:'shadowfen',desc:'Archer-king armor.',price:11200,color:'#0f172a',hp:240,defense:0.3,speed:20,thorns:20,dodge:0.18,regen:5}),
-  // Crystal 5
-  ARM({id:'quartzmail',name:'Quartz Mail',tag:'Crystal',world:'crystal',desc:'Faceted light plate.',price:11800,color:'#a5f3fc',hp:210,defense:0.24,speed:20,dodge:0.16,regen:4}),
-  ARM({id:'prismcloak',name:'Prism Cloak',tag:'Dodge',world:'crystal',desc:'Refracts attacks.',price:12400,color:'#67e8f9',hp:175,defense:0.18,speed:45,dodge:0.36,regen:4}),
-  ARM({id:'geodeplate',name:'Geode Plate',tag:'Tank',world:'crystal',desc:'Hollow-stone bulk.',price:13000,color:'#22d3ee',hp:300,defense:0.38,speed:-30,thorns:26,regen:3}),
-  ARM({id:'sapphireguard',name:'Sapphire Guard',tag:'Ice',world:'crystal',desc:'Chilled crystal shell.',price:13600,color:'#0891b2',hp:230,defense:0.28,speed:10,thorns:16,dodge:0.14,regen:5}),
-  ARM({id:'crowncrystalarm',name:'Crown Crystal Mail',tag:'Mythic',world:'crystal',desc:'Royal refractor.',price:14500,color:'#e0f2fe',hp:270,defense:0.32,speed:25,thorns:22,dodge:0.2,regen:6}),
-  // Bone 5
-  ARM({id:'bonemail',name:'Bone Mail',tag:'Bone',world:'boneisles',desc:'Rattling bone weave.',price:15200,color:'#e7e5e4',hp:220,defense:0.26,speed:15,thorns:18,regen:4}),
-  ARM({id:'skullhelm',name:'Skull Mantle',tag:'Dodge',world:'boneisles',desc:'Grinning dodge cape.',price:16000,color:'#d6d3d1',hp:185,defense:0.18,speed:40,dodge:0.34,regen:4}),
-  ARM({id:'ribplate',name:'Ribcage Plate',tag:'Tank',world:'boneisles',desc:'Cage of the dead.',price:16800,color:'#a8a29e',hp:320,defense:0.4,speed:-40,thorns:30,regen:3}),
-  ARM({id:'marrowguard',name:'Marrow Guard',tag:'Regen',world:'boneisles',desc:'Living marrow knit.',price:17600,color:'#fca5a5',hp:250,defense:0.28,speed:15,thorns:20,dodge:0.14,regen:7}),
-  ARM({id:'lichplate',name:'Lichbone Aegis',tag:'Mythic',world:'boneisles',desc:'Undying warplate.',price:18800,color:'#fafaf9',hp:290,defense:0.34,speed:20,thorns:28,dodge:0.18,regen:6}),
-  // Mirage 5
-  ARM({id:'sandwrap',name:'Sandwrap',tag:'Dune',world:'mirage',desc:'Hot wind padding.',price:19800,color:'#fde68a',hp:230,defense:0.24,speed:30,dodge:0.18,regen:4}),
-  ARM({id:'miragecloak',name:'Mirage Cloak',tag:'Dodge',world:'mirage',desc:'Hard to target.',price:20800,color:'#fbbf24',hp:190,defense:0.18,speed:55,dodge:0.38,regen:5}),
-  ARM({id:'duneplate',name:'Duneplate',tag:'Tank',world:'mirage',desc:'Sunbaked fortress.',price:21800,color:'#d97706',hp:340,defense:0.4,speed:-35,thorns:28,regen:3}),
-  ARM({id:'glassmail',name:'Glassfire Mail',tag:'Thorns',world:'mirage',desc:'Shattering thorns.',price:22800,color:'#fb923c',hp:260,defense:0.28,speed:20,thorns:34,dodge:0.16,regen:5}),
-  ARM({id:'sultanmail',name:'Sultan Mail',tag:'Mythic',world:'mirage',desc:'Desert royalty.',price:24200,color:'#fef3c7',hp:300,defense:0.34,speed:25,thorns:26,dodge:0.22,regen:7}),
-  // Nether 5
-  ARM({id:'ashenmail',name:'Ashen Royal Mail',tag:'Nether',world:'nether',desc:'Throne-forged ash.',price:26000,color:'#fb7185',hp:280,defense:0.3,speed:20,thorns:24,regen:6}),
-  ARM({id:'bloodcloak',name:'Bloodcloak',tag:'Dodge',world:'nether',desc:'Crimson phase silk.',price:27500,color:'#f43f5e',hp:220,defense:0.2,speed:50,dodge:0.4,regen:6}),
-  ARM({id:'ruinplate',name:'Ruin Plate',tag:'Tank',world:'nether',desc:'Unbreakable ruin.',price:29000,color:'#be123c',hp:380,defense:0.42,speed:-30,thorns:36,regen:4}),
-  ARM({id:'voidregalia',name:'Void Regalia',tag:'Void',world:'nether',desc:'Royal voidweave.',price:31000,color:'#6d28d9',hp:310,defense:0.34,speed:25,thorns:30,dodge:0.22,regen:7}),
-  ARM({id:'crownmail',name:'Crown of Nether',tag:'Mythic',world:'nether',desc:'The final armor.',price:34000,color:'#fff1f2',hp:360,defense:0.42,speed:20,thorns:40,dodge:0.2,regen:9}),
-  ARM({id:'skyvest',name:'Skyvest',tag:'Armor',world:'aether',desc:'Light cloud weave.',price:36000,color:'#bae6fd',hp:380,defense:0.38,speed:22,dodge:0.18,regen:8}),
-  ARM({id:'cirrus',name:'Cirrus Mail',tag:'Armor',world:'aether',desc:'Wind-step plate.',price:39000,color:'#7dd3fc',hp:400,defense:0.4,speed:24,dodge:0.2,regen:8}),
-  ARM({id:'nimbusmail',name:'Nimbus Plate',tag:'Armor',world:'aether',desc:'Stormguard shell.',price:42000,color:'#38bdf8',hp:420,defense:0.42,speed:22,thorns:30,regen:9}),
-  ARM({id:'aegissky',name:'Aether Aegis',tag:'Armor',world:'aether',desc:'Floating bastion.',price:45000,color:'#0ea5e9',hp:440,defense:0.44,speed:23,dodge:0.22,regen:9}),
-  ARM({id:'spireplate',name:'Spire Crown Plate',tag:'Mythic',world:'aether',desc:'Mythic sky mail.',price:50000,color:'#e0f2fe',hp:480,defense:0.46,speed:25,thorns:35,dodge:0.24,regen:10}),
-  ARM({id:'tideplate',name:'Tide Plate',tag:'Armor',world:'tidal',desc:'Salted scales.',price:52000,color:'#38bdf8',hp:500,defense:0.44,speed:20,regen:10}),
-  ARM({id:'coralmail',name:'Coral Mail',tag:'Armor',world:'tidal',desc:'Reef thorns.',price:56000,color:'#fb7185',hp:520,defense:0.45,speed:21,thorns:40,regen:10}),
-  ARM({id:'abyssscale',name:'Abyss Scale',tag:'Armor',world:'tidal',desc:'Deep pressure.',price:60000,color:'#6366f1',hp:540,defense:0.47,speed:20,dodge:0.18,regen:11}),
-  ARM({id:'pearlaegis',name:'Pearl Aegis',tag:'Armor',world:'tidal',desc:'Luminous shell.',price:64000,color:'#e0f2fe',hp:560,defense:0.48,speed:22,dodge:0.2,regen:11}),
-  ARM({id:'leviplate',name:'Leviathan Plate',tag:'Mythic',world:'tidal',desc:'Ocean mythic mail.',price:70000,color:'#67e8f9',hp:600,defense:0.5,speed:22,thorns:45,dodge:0.22,regen:12}),
-  ARM({id:'sporehide',name:'Spore Hide',tag:'Armor',world:'blight',desc:'Toxic leather.',price:74000,color:'#a3e635',hp:620,defense:0.48,speed:21,regen:12}),
-  ARM({id:'chitinmail',name:'Chitin Mail',tag:'Armor',world:'blight',desc:'Bug carapace.',price:80000,color:'#84cc16',hp:650,defense:0.5,speed:20,thorns:50,regen:12}),
-  ARM({id:'plategreen',name:'Plague Plate',tag:'Armor',world:'blight',desc:'Virulent steel.',price:86000,color:'#65a30d',hp:680,defense:0.52,speed:21,dodge:0.2,regen:13}),
-  ARM({id:'hiveguard',name:'Hive Guard',tag:'Armor',world:'blight',desc:'Swarm shell.',price:92000,color:'#4d7c0f',hp:710,defense:0.53,speed:22,thorns:55,regen:13}),
-  ARM({id:'broodmail',name:'Broodmother Mail',tag:'Mythic',world:'blight',desc:'Hive mythic.',price:100000,color:'#ecfccb',hp:760,defense:0.55,speed:23,thorns:60,dodge:0.24,regen:14}),
-  ARM({id:'slagmail',name:'Slag Mail',tag:'Armor',world:'forge',desc:'Molten links.',price:108000,color:'#fb923c',hp:780,defense:0.54,speed:20,thorns:50,regen:14}),
-  ARM({id:'anvilplate',name:'Anvil Plate',tag:'Armor',world:'forge',desc:'Heavy forge steel.',price:116000,color:'#f97316',hp:820,defense:0.56,speed:18,thorns:55,regen:14}),
-  ARM({id:'cindermail',name:'Cinder Mail',tag:'Armor',world:'forge',desc:'Burning weave.',price:124000,color:'#ea580c',hp:850,defense:0.57,speed:21,dodge:0.2,regen:15}),
-  ARM({id:'crucibleaegis',name:'Crucible Aegis',tag:'Armor',world:'forge',desc:'Heat bastion.',price:132000,color:'#f59e0b',hp:890,defense:0.58,speed:20,thorns:65,regen:15}),
-  ARM({id:'godforgeplate',name:'Godforge Plate',tag:'Mythic',world:'forge',desc:'Forge mythic.',price:145000,color:'#fff7ed',hp:950,defense:0.6,speed:22,thorns:70,dodge:0.25,regen:16}),
-  ARM({id:'nullmail',name:'Null Mail',tag:'Armor',world:'omega',desc:'Reality weave.',price:160000,color:'#e879f9',hp:1000,defense:0.6,speed:24,dodge:0.26,regen:16}),
-  ARM({id:'fractalplate',name:'Fractal Plate',tag:'Armor',world:'omega',desc:'Shifting facets.',price:180000,color:'#d946ef',hp:1080,defense:0.62,speed:25,thorns:75,regen:17}),
-  ARM({id:'chronoaegis',name:'Chrono Aegis',tag:'Armor',world:'omega',desc:'Time-locked shell.',price:200000,color:'#c026d3',hp:1160,defense:0.64,speed:26,dodge:0.28,regen:18}),
-  ARM({id:'singmail',name:'Singularity Mail',tag:'Armor',world:'omega',desc:'Event horizon.',price:220000,color:'#a21caf',hp:1240,defense:0.66,speed:26,thorns:80,regen:18}),
-  ARM({id:'omegacrown',name:'Omega Crown Mail',tag:'Mythic',world:'omega',desc:'The final armor.',price:250000,color:'#faf5ff',hp:1400,defense:0.7,speed:28,thorns:90,dodge:0.3,regen:20})
-];
-ARMORS.find(a=>a.name==='Nebula Mantle').id='nebulamantle';
-
-const ABILITY_DESC={
-  firetrail:'On attack: leave a fire patch that burns enemies over time.',
-  frost:'On hit: slow the target (~55% move speed for a short time).',
-  lightning:'On hit: 45% chance to chain lightning to up to 3 nearby foes (65% dmg).',
-  lifesteal:'On kill: heal HP (more on strong lifesteal weapons).',
-  nova:'On hit: chance to unleash an AoE nova around you (~150 radius).',
-  multihit:'After attacking: automatically swing 3 extra times at reduced delay.',
-  poison:'On hit: apply poison DoT (~28 dmg/sec).',
-  crit:'On hit: high crit chance (~28%+, +forge) for ~2.4× damage.',
-  beam:'On attack: also fire a piercing beam line (1.45× weapon damage).',
-  bleed:'On hit: add bleed stacks (DoT scales with stacks).',
-  aura:'While equipped: pulse ~40% weapon damage to foes within 90 every 0.22s.',
-  afterimage:'On attack: spawn 2–3 delayed ghost swings at the same aim.',
-  starfall:'On hit: drop a star on the target for ~75% weapon damage.',
-  slam:'On attack: smash nearby foes in ~155 radius for ~95% weapon damage.',
-  void:'On attack: pull foes in ~210, deal light damage; execute enemies under 30% HP.',
-  splash:'On hit: splash ~35% damage to enemies within 70 of the target.',
-  stun:'On hit: stun target briefly (~0.9s) and slow them.',
-  explode:'On kill: blast nearby foes for ~55% weapon damage.',
-  rift:'On attack: dash forward a short distance along your aim.',
-  chronos:'On attack: freeze-slow nearby enemies for ~1.1–1.4s.'
-};
-function describeAbility(id){return ABILITY_DESC[id]||''}
-function describeWeapon(w){
-  const bits=[];
-  if(w.kind==='bow'){
-    bits.push(`Bow · ${w.damage} dmg · ${w.cooldown}s cooldown · range ${w.range||320}`);
-    if(w.pierce) bits.push(`Pierce ${w.pierce} enemy(ies)`);
-    if((w.multishot||1)>1) bits.push(`Fires ${w.multishot} arrows per shot`);
-  } else {
-    bits.push(`Melee · ${w.damage} dmg · ${w.cooldown}s cooldown · range ${w.range} · arc ${(w.arc||1.2).toFixed(2)}`);
-    if(w.knockback) bits.push(`Knockback ${w.knockback}`);
+WORLD_DEFS.forEach((d,wi)=>{
+  const cost=wi===0?0:Math.floor(400*Math.pow(1.085,wi));
+  const bows=wi>=7;
+  const bestKey='best_'+d.id;
+  const pal=hexToPal(d.accent);
+  THEME_PAL[d.theme]=pal;
+  THEME_DECO[d.theme]=d.deco;
+  WORLDS.push({id:d.id,name:d.name,icon:d.icon,cost,desc:'',hpMul:+(1+wi*0.12).toFixed(2),dmgMul:+(1+wi*0.09).toFixed(2),coinMul:+(1+wi*0.18).toFixed(2),speedMul:+(1+Math.min(0.4,wi*0.004)).toFixed(3),theme:d.theme,accent:d.accent,bestKey,bows,pal,deco:d.deco});
+  const ais=['scrapling','archer','golem','hexwraith','stormbrute','voidemperor'];
+  WORLD_ENEMIES[d.id]=ais.map((ai,i)=>({type:d.id+'_e'+i,wave:3+i*3,label:d.name.split(' ')[0]+' '+['Mites','Archers','Brutes','Wraiths','Lords','King'][i],ai,color:d.accent}));
+  for(let k=0;k<10;k++){
+    const globalIndex=wi*10+k;
+    const kindName=WEAPON_KINDS[Math.floor(globalIndex/200)%WEAPON_KINDS.length];
+    const seed=hashStr(d.id+'_w_'+k);
+    const ability=(k===0&&wi===0)?null:ABILITIES[(seed+k)%ABILITIES.length];
+    const baseDmg=Math.round(18+wi*4.8+k*3.2);
+    const cd=+(0.42-Math.min(0.25,wi*0.002)-k*0.01).toFixed(3);
+    const price=wi===0&&k===0?0:Math.floor(50+wi*180+k*40+Math.pow(wi,1.35)*20);
+    const prefix=pick(WPN_PREFIX[kindName]||WPN_PREFIX.melee,seed);
+    const name=(k===9?'Mythic ':'')+d.name.split(' ')[0]+' '+prefix;
+    const id=(wi===0&&k===0)?'starter':(d.id+'_w'+k);
+    const color=d.accent;
+    let w;
+    if(kindName==='bow'||kindName==='gun'){
+      w=BOW({id,name,tag:kindName==='gun'?'Gun':(k===9?'Mythic':'Bow'),world:d.id,desc:'',price,color,damage:baseDmg+(kindName==='gun'?8:0),cooldown:Math.max(0.12,cd-(kindName==='gun'?0.05:0)),ability,pierce:k%3===0?1:0,multishot:k%4===0?2:1,range:kindName==='gun'?360:320});
+      if(kindName==='gun') w.displayKind='gun';
+    } else if(kindName==='staff'){
+      w=WPN({id,name,tag:k===9?'Mythic':'Staff',world:d.id,desc:'',price,color,damage:baseDmg,range:140+k*6,arc:0.8,cooldown:Math.max(0.16,cd),ability:ability||'beam',knockback:120,displayKind:'staff'});
+    } else if(kindName==='whip'){
+      w=WPN({id,name,tag:k===9?'Mythic':'Whip',world:d.id,desc:'',price,color,damage:baseDmg-2,range:150+k*8,arc:1.6,cooldown:Math.max(0.14,cd),ability:ability||'bleed',knockback:160,displayKind:'whip'});
+    } else {
+      w=WPN({id,name,tag:k===9?'Mythic':'Melee',world:d.id,desc:'',price,color,damage:baseDmg,range:78+k*5,arc:1.1+k*0.05,cooldown:Math.max(0.12,cd),ability,knockback:180+k*15});
+    }
+    WEAPONS.push(w);
   }
-  if(w.ability) bits.push(describeAbility(w.ability));
-  else bits.push('No special ability.');
-  if(w.storyOnly) bits.push('Story-only — does nothing in normal mode.');
-  return bits.join(' ');
-}
-function describeArmor(a){
-  const bits=[`+${a.hp} max HP`, `${Math.round((a.defense||0)*100)}% damage reduction`];
-  if(a.speed) bits.push(`${a.speed>0?'+':''}${a.speed} move speed`);
-  if(a.thorns) bits.push(`${a.thorns} thorns (reflect on contact)`);
-  if(a.dodge) bits.push(`${Math.round(a.dodge*100)}% dodge chance`);
-  if(a.regen) bits.push(`${a.regen} HP/sec regen`);
-  return bits.join(' · ')+'.';
-}
-function describeClass(c){
-  const bits=[];
-  if(c.damage!==1) bits.push(`${c.damage}× weapon damage`);
-  if(c.hp) bits.push(`${c.hp>0?'+':''}${c.hp} max HP`);
-  if(c.defense) bits.push(`+${Math.round(c.defense*100)}% damage reduction`);
-  if(c.speed) bits.push(`${c.speed>0?'+':''}${c.speed} move speed`);
-  if(c.cooldown!==1) bits.push(`${c.cooldown}× attack cooldown (lower=faster)`);
-  if(c.range!==1) bits.push(`${c.range}× attack range`);
-  if(c.dodge) bits.push(`${Math.round(c.dodge*100)}% dodge`);
-  if(c.thorns) bits.push(`+${c.thorns} thorns`);
-  if(c.lifesteal) bits.push(`${Math.round(c.lifesteal*100)}% class lifesteal on hits`);
-  if(c.crit) bits.push(`+${Math.round(c.crit*100)}% crit chance`);
-  bits.push(`Power Rank ${c.rank} (⚡${c.power})`);
-  if(c.cost) bits.push(`Unlock cost 🪙 ${c.cost}`);
-  else bits.push('Free starter class');
-  return bits.join(' · ')+'.';
-}
-function describeWorld(w){
-  const bits=[
-    `Enemy HP ×${w.hpMul}`,
-    `Enemy damage ×${w.dmgMul}`,
-    `Coin drops ×${w.coinMul}`,
-    `Enemy speed ×${w.speedMul}`
-  ];
-  if(w.bows) bits.push('Bows can be equipped here');
-  else bits.push('Melee-only (bows unequip)');
-  if(w.cost) bits.push(`Unlock 🪙 ${w.cost}`);
-  else bits.push('Free starter map');
-  return bits.join(' · ')+'.';
-}
+  for(let k=0;k<5;k++){
+    const seed=hashStr(d.id+'_a_'+k);
+    const id=(wi===0&&k===0)?'leaf':(d.id+'_a'+k);
+    const price=wi===0&&k===0?0:Math.floor(40+wi*160+k*50+Math.pow(wi,1.3)*18);
+    const hp=wi===0&&k===0?0:Math.round(20+wi*8+k*18);
+    ARMORS.push(ARM({id,name:(k===4?'Mythic ':'')+d.name.split(' ')[0]+' '+pick(ARM_PREFIX,seed+k),tag:k===4?'Mythic':'Armor',world:d.id,desc:'',price,color:d.accent,hp,defense:Math.min(0.72,0.04+wi*0.005+k*0.04),speed:((seed%7)-3)*6,thorns:k>=2?Math.round(4+wi*0.8+k*4):0,dodge:k%2?Math.min(0.35,0.04+wi*0.002+k*0.03):0,regen:k>=1?+(0.5+wi*0.08+k*0.6).toFixed(1):0}));
+  }
+  for(let k=0;k<5;k++){
+    const role=CLS_ROLES[k];
+    const id=(wi===0&&k===0)?'bruiser':(d.id+'_c'+k);
+    const scale=1+wi*0.015;
+    const power=Math.round((280+wi*8+k*40)*scale*(k===1||k===4?1.15:1));
+    const costC=wi===0&&k===0?0:Math.floor(800+wi*220+k*400+Math.pow(wi,1.2)*50);
+    CLASSES.push(CLS({id,name:d.name.split(' ')[0]+' '+role.tag,tag:role.tag,color:d.accent,world:d.id,desc:'',damage:+(((role.damage||1)*scale).toFixed(2)),hp:Math.round((role.hp||0)*(0.8+wi*0.02)),defense:role.defense||0,speed:role.speed||0,cooldown:role.cooldown||1,range:role.range||1,dodge:role.dodge||0,thorns:Math.round((role.thorns||0)*(1+wi*0.02)),lifesteal:role.lifesteal||0,crit:role.crit||0,power,rank:rankFromPower(power),cost:costC,shadow:role.tag==='Speed'&&wi>10}));
+  }
+});
+
+WEAPONS.push(
+  WPN({id:'story_stick',name:'Story Stick',tag:'Story',world:'story',desc:'',price:999999,color:'#a3e635',damage:22,range:80,cooldown:0.35,storyOnly:true}),
+  BOW({id:'story_oak',name:'Story Oak Bow',tag:'Story',world:'story',desc:'',price:999999,color:'#a3784a',damage:40,cooldown:0.4,storyOnly:true}),
+  BOW({id:'story_captain',name:"Captain's Gift",tag:'Story',world:'story',desc:'',price:999999,color:'#38bdf8',damage:55,cooldown:0.36,pierce:1,storyOnly:true}),
+  WPN({id:'story_relic',name:'Story Relic Blade',tag:'Story',world:'story',desc:'',price:999999,color:'#fbbf24',damage:70,range:110,cooldown:0.28,ability:'nova',storyOnly:true})
+);
+
+const RACES=[
+  {id:'none',name:'Slime (Default)',rarity:'Common',weight:0,damage:1,hp:0,speed:0,dodge:0,crit:0,lifesteal:0,color:'#86efac'},
+  {id:'goblin',name:'Goblin',rarity:'Common',weight:28,damage:1.05,hp:-5,speed:25,dodge:0.06,crit:0.05,lifesteal:0,color:'#84cc16'},
+  {id:'human',name:'Human',rarity:'Common',weight:28,damage:1.08,hp:15,speed:5,dodge:0.03,crit:0.04,lifesteal:0,color:'#fde68a'},
+  {id:'orc',name:'Orc',rarity:'Uncommon',weight:16,damage:1.15,hp:40,speed:-10,dodge:0,crit:0.06,lifesteal:0.03,color:'#65a30d'},
+  {id:'elf',name:'Elf',rarity:'Uncommon',weight:16,damage:1.06,hp:5,speed:20,dodge:0.1,crit:0.12,lifesteal:0,color:'#86efac'},
+  {id:'dwarf',name:'Dwarf',rarity:'Uncommon',weight:14,damage:1.1,hp:50,speed:-20,dodge:0.02,crit:0.05,lifesteal:0,color:'#a8a29e'},
+  {id:'undead',name:'Undead',rarity:'Rare',weight:8,damage:1.12,hp:20,speed:0,dodge:0.05,crit:0.08,lifesteal:0.1,color:'#a3e635'},
+  {id:'dragonkin',name:'Dragonkin',rarity:'Rare',weight:7,damage:1.22,hp:30,speed:10,dodge:0.06,crit:0.1,lifesteal:0.05,color:'#f97316'},
+  {id:'fairy',name:'Fairy',rarity:'Rare',weight:7,damage:1.05,hp:-10,speed:40,dodge:0.18,crit:0.15,lifesteal:0.04,color:'#f9a8d4'},
+  {id:'demon',name:'Demon',rarity:'Epic',weight:3.5,damage:1.3,hp:10,speed:15,dodge:0.08,crit:0.14,lifesteal:0.08,color:'#ef4444'},
+  {id:'angel',name:'Angel',rarity:'Epic',weight:3.5,damage:1.18,hp:45,speed:10,dodge:0.1,crit:0.1,lifesteal:0.06,color:'#fef08a'},
+  {id:'voidborn',name:'Voidborn',rarity:'Legendary',weight:1.2,damage:1.35,hp:25,speed:25,dodge:0.16,crit:0.2,lifesteal:0.1,color:'#a78bfa'},
+  {id:'primordslime',name:'Primordial Slime',rarity:'Legendary',weight:1,damage:1.4,hp:60,speed:20,dodge:0.12,crit:0.18,lifesteal:0.12,color:'#22d3ee'}
+];
+
+const ABILITY_DESC={firetrail:'On attack: leave a fire patch that burns enemies over time.',frost:'On hit: slow the target.',lightning:'On hit: 45% chance to chain lightning to nearby foes.',lifesteal:'On kill: heal HP.',nova:'On hit: chance to unleash an AoE nova.',multihit:'After attacking: extra swings.',poison:'On hit: poison DoT.',crit:'On hit: high crit chance for big damage.',beam:'On attack: also fire a piercing beam.',bleed:'On hit: add bleed stacks.',aura:'Pulse damage around you.',afterimage:'Ghost follow-up swings.',starfall:'Drop a star on the target.',slam:'Smash nearby foes.',void:'Pull foes and execute low HP.',splash:'Splash damage to nearby foes.',stun:'Stun and slow on hit.',explode:'On kill: blast nearby foes.',rift:'Dash forward on attack.',chronos:'Slow nearby enemies on attack.'};
+function describeAbility(id){return ABILITY_DESC[id]||''}
+function describeWeapon(w){const bits=[]; const dk=w.displayKind||w.kind||'melee'; if(w.kind==='bow'){bits.push((dk==='gun'?'Gun':'Bow')+' · '+w.damage+' dmg · '+w.cooldown+'s · range '+(w.range||320)); if(w.pierce) bits.push('Pierce '+w.pierce); if((w.multishot||1)>1) bits.push(w.multishot+' shots');} else {bits.push(dk+' · '+w.damage+' dmg · '+w.cooldown+'s · range '+w.range);} if(w.ability) bits.push(describeAbility(w.ability)); else bits.push('No special ability.'); if(w.forged) bits.push('Forged weapon.'); if(w.storyOnly) bits.push('Story-only.'); return bits.join(' ');}
+function describeArmor(a){const bits=['+'+a.hp+' max HP', Math.round((a.defense||0)*100)+'% DR']; if(a.speed) bits.push((a.speed>0?'+':'')+a.speed+' speed'); if(a.thorns) bits.push(a.thorns+' thorns'); if(a.dodge) bits.push(Math.round(a.dodge*100)+'% dodge'); if(a.regen) bits.push(a.regen+' HP/s'); return bits.join(' · ')+'.';}
+function describeClass(c){const bits=[]; if(c.damage!==1) bits.push(c.damage+'x damage'); if(c.hp) bits.push((c.hp>0?'+':'')+c.hp+' HP'); if(c.defense) bits.push('+'+Math.round(c.defense*100)+'% DR'); if(c.speed) bits.push((c.speed>0?'+':'')+c.speed+' speed'); if(c.cooldown!==1) bits.push(c.cooldown+'x cooldown'); if(c.range!==1) bits.push(c.range+'x range'); if(c.dodge) bits.push(Math.round(c.dodge*100)+'% dodge'); if(c.thorns) bits.push('+'+c.thorns+' thorns'); if(c.lifesteal) bits.push(Math.round(c.lifesteal*100)+'% lifesteal'); if(c.crit) bits.push('+'+Math.round(c.crit*100)+'% crit'); bits.push('PR '+c.rank+' ('+c.power+')'); bits.push(c.cost?('Unlock '+c.cost+' coins'):'Free'); return bits.join(' · ')+'.';}
+function describeWorld(w){return 'Enemy HP x'+w.hpMul+' · dmg x'+w.dmgMul+' · coins x'+w.coinMul+' · speed x'+w.speedMul+' · '+(w.bows?'Bows OK':'Melee/special only')+' · '+(w.cost?('Unlock '+w.cost):'Free')+'.';}
+function describeRace(r){if(r.id==='none') return 'No race bonus.'; const bits=[r.rarity, r.damage+'x damage']; if(r.hp) bits.push((r.hp>0?'+':'')+r.hp+' HP'); if(r.speed) bits.push((r.speed>0?'+':'')+r.speed+' speed'); if(r.dodge) bits.push(Math.round(r.dodge*100)+'% dodge'); if(r.crit) bits.push('+'+Math.round(r.crit*100)+'% crit'); if(r.lifesteal) bits.push(Math.round(r.lifesteal*100)+'% lifesteal'); return bits.join(' · ')+'.';}
 WEAPONS.forEach(w=>{w.desc=describeWeapon(w)});
 ARMORS.forEach(a=>{a.desc=describeArmor(a)});
 CLASSES.forEach(c=>{c.desc=describeClass(c)});
 WORLDS.forEach(w=>{w.desc=describeWorld(w)});
-
-// World enemy debut tables
-const WORLD_ENEMIES = {
-  graveyard:[
-    {type:'archer',wave:6,label:'Bone Archers'},
-    {type:'bloater',wave:9,label:'Plague Bloaters'},
-    {type:'stalker',wave:12,label:'Shadow Stalkers'},
-    {type:'golem',wave:15,label:'Crypt Golems'},
-    {type:'warden',wave:18,label:'Abyssal Wardens'}
-  ],
-  abyss:[
-    {type:'ashfiend',wave:3,label:'Ash Fiends'},
-    {type:'cryospawn',wave:5,label:'Cryospawns'},
-    {type:'scrapling',wave:7,label:'Scraplings'},
-    {type:'hexwraith',wave:9,label:'Hex Wraiths'},
-    {type:'fungoid',wave:11,label:'Fungoids'},
-    {type:'razortusk',wave:13,label:'Razortusks'},
-    {type:'clockwork',wave:15,label:'Clockwork'},
-    {type:'bloodooze',wave:17,label:'Blood Oozes'},
-    {type:'stormbrute',wave:20,label:'Storm Brutes'},
-    {type:'voidemperor',wave:24,label:'Void Emperor'}
-  ],
-  ember:[
-    {type:'cinderbat',wave:3,label:'Cinder Bats',ai:'ashfiend',color:'#fb923c'},
-    {type:'magmagolem',wave:6,label:'Magma Golems',ai:'golem',color:'#ea580c'},
-    {type:'asharcher',wave:9,label:'Ash Archers',ai:'archer',color:'#fdba74'},
-    {type:'lavabloater',wave:12,label:'Lava Bloaters',ai:'bloater',color:'#dc2626'},
-    {type:'phoenixspawn',wave:16,label:'Phoenix Spawn',ai:'razortusk',color:'#fb7185'},
-    {type:'infernal',wave:20,label:'Infernal Lords',ai:'voidemperor',color:'#f59e0b'}
-  ],
-  frost:[
-    {type:'iceimp',wave:3,label:'Ice Imps',ai:'scrapling',color:'#bae6fd'},
-    {type:'frostwraith',wave:6,label:'Frost Wraiths',ai:'hexwraith',color:'#7dd3fc'},
-    {type:'glacierbeast',wave:9,label:'Glacier Beasts',ai:'golem',color:'#38bdf8'},
-    {type:'hailspitter',wave:12,label:'Hail Spitters',ai:'archer',color:'#e0f2fe'},
-    {type:'frozenking',wave:16,label:'Frozen Kings',ai:'stormbrute',color:'#818cf8'},
-    {type:'absolute',wave:21,label:'Absolute Zero',ai:'voidemperor',color:'#c4b5fd'}
-  ],
-  storm:[
-    {type:'sparkmite',wave:3,label:'Spark Mites',ai:'scrapling',color:'#fde047'},
-    {type:'voltstalker',wave:6,label:'Volt Stalkers',ai:'stalker',color:'#facc15'},
-    {type:'thunderogre',wave:9,label:'Thunder Ogros',ai:'golem',color:'#eab308'},
-    {type:'cloudburst',wave:12,label:'Cloudbursts',ai:'clockwork',color:'#fbbf24'},
-    {type:'stormlord',wave:16,label:'Storm Lords',ai:'stormbrute',color:'#fef08a'},
-    {type:'skytyrant',wave:21,label:'Sky Tyrants',ai:'voidemperor',color:'#fefce8'}
-  ],
-  verdant:[
-    {type:'sporeling',wave:3,label:'Sporelings',ai:'scrapling',color:'#a3e635'},
-    {type:'vinefiend',wave:6,label:'Vine Fiends',ai:'ashfiend',color:'#84cc16'},
-    {type:'rotbloater',wave:9,label:'Rot Bloaters',ai:'bloater',color:'#65a30d'},
-    {type:'fungalmage',wave:12,label:'Fungal Mages',ai:'hexwraith',color:'#4d7c0f'},
-    {type:'thornbeast',wave:16,label:'Thorn Beasts',ai:'razortusk',color:'#166534'},
-    {type:'worldhorror',wave:21,label:'World Horrors',ai:'voidemperor',color:'#14532d'}
-  ],
-  celestial:[
-    {type:'stardrift',wave:3,label:'Stardrifts',ai:'scrapling',color:'#fde68a'},
-    {type:'nebulawraith',wave:6,label:'Nebula Wraiths',ai:'hexwraith',color:'#c4b5fd'},
-    {type:'cometgolem',wave:9,label:'Comet Golems',ai:'golem',color:'#a78bfa'},
-    {type:'pulsar',wave:12,label:'Pulsars',ai:'clockwork',color:'#818cf8'},
-    {type:'eclipsespawn',wave:16,label:'Eclipse Spawn',ai:'stormbrute',color:'#6366f1'},
-    {type:'creator',wave:22,label:'The Creator',ai:'voidemperor',color:'#fbbf24'}
-  ],
-  shadowfen:[
-    {type:'mistsnipers',wave:3,label:'Mist Snipers',ai:'archer',color:'#94a3b8'},
-    {type:'bogrunners',wave:6,label:'Bog Runners',ai:'scrapling',color:'#64748b'},
-    {type:'fenwraith',wave:9,label:'Fen Wraiths',ai:'hexwraith',color:'#475569'},
-    {type:'reedgolem',wave:12,label:'Reed Golems',ai:'golem',color:'#334155'},
-    {type:'marshlord',wave:16,label:'Marsh Lords',ai:'stormbrute',color:'#1e293b'},
-    {type:'nightking',wave:22,label:'Night King',ai:'voidemperor',color:'#0f172a'}
-  ],
-  crystal:[
-    {type:'shardling',wave:3,label:'Shardlings',ai:'scrapling',color:'#a5f3fc'},
-    {type:'prismarcher',wave:6,label:'Prism Archers',ai:'archer',color:'#67e8f9'},
-    {type:'geodebeast',wave:9,label:'Geode Beasts',ai:'golem',color:'#22d3ee'},
-    {type:'crystalwraith',wave:12,label:'Crystal Wraiths',ai:'hexwraith',color:'#a78bfa'},
-    {type:'diamondbrute',wave:16,label:'Diamond Brutes',ai:'stormbrute',color:'#e0f2fe'},
-    {type:'prismlord',wave:22,label:'Prism Lord',ai:'voidemperor',color:'#f0abfc'}
-  ],
-  boneisles:[
-    {type:'bonerat',wave:3,label:'Bone Rats',ai:'scrapling',color:'#e7e5e4'},
-    {type:'skullarcher',wave:6,label:'Skull Archers',ai:'archer',color:'#d6d3d1'},
-    {type:'ribgoolem',wave:9,label:'Rib Golems',ai:'golem',color:'#a8a29e'},
-    {type:'marrowooze',wave:12,label:'Marrow Oozes',ai:'bloater',color:'#fca5a5'},
-    {type:'lichspawn',wave:16,label:'Lich Spawn',ai:'stormbrute',color:'#e9d5ff'},
-    {type:'deathlord',wave:22,label:'Death Lord',ai:'voidemperor',color:'#fafaf9'}
-  ],
-  mirage:[
-    {type:'sandmite',wave:3,label:'Sand Mites',ai:'scrapling',color:'#fde68a'},
-    {type:'dunesniper',wave:6,label:'Dune Snipers',ai:'archer',color:'#fbbf24'},
-    {type:'heatfiend',wave:9,label:'Heat Fiends',ai:'ashfiend',color:'#f59e0b'},
-    {type:'miragewraith',wave:12,label:'Mirage Wraiths',ai:'hexwraith',color:'#fdba74'},
-    {type:'glassgolem',wave:16,label:'Glass Golems',ai:'golem',color:'#fb923c'},
-    {type:'sultan',wave:22,label:'Sand Sultan',ai:'voidemperor',color:'#fef3c7'}
-  ],
-  nether:[
-    {type:'ashimp',wave:3,label:'Ash Imps',ai:'scrapling',color:'#fb7185'},
-    {type:'bloodsniper',wave:6,label:'Blood Snipers',ai:'archer',color:'#f43f5e'},
-    {type:'ruinbrute',wave:9,label:'Ruin Brutes',ai:'golem',color:'#be123c'},
-    {type:'hellwraith',wave:12,label:'Hell Wraiths',ai:'hexwraith',color:'#9f1239'},
-    {type:'crownspawn',wave:16,label:'Crown Spawn',ai:'stormbrute',color:'#a78bfa'},
-    {type:'netherking',wave:22,label:'Nether King',ai:'voidemperor',color:'#fff1f2'}
-  ],
-  aether:[
-    {type:'cloudmite',wave:3,label:'Cloud Mites',ai:'scrapling',color:'#bae6fd'},
-    {type:'galearcher',wave:6,label:'Gale Archers',ai:'archer',color:'#7dd3fc'},
-    {type:'skygolem',wave:9,label:'Sky Golems',ai:'golem',color:'#38bdf8'},
-    {type:'nimbuswraith',wave:12,label:'Nimbus Wraiths',ai:'hexwraith',color:'#0ea5e9'},
-    {type:'spirelord',wave:16,label:'Spire Lords',ai:'stormbrute',color:'#e0f2fe'},
-    {type:'aetherking',wave:22,label:'Aether King',ai:'voidemperor',color:'#fff'}
-  ],
-  tidal:[
-    {type:'tideling',wave:3,label:'Tide Lings',ai:'scrapling',color:'#38bdf8'},
-    {type:'reefsniper',wave:6,label:'Reef Snipers',ai:'archer',color:'#22d3ee'},
-    {type:'coralbrute',wave:9,label:'Coral Brutes',ai:'golem',color:'#fb7185'},
-    {type:'sirenwraith',wave:12,label:'Siren Wraiths',ai:'hexwraith',color:'#f9a8d4'},
-    {type:'whirlbeast',wave:16,label:'Whirl Beasts',ai:'razortusk',color:'#0ea5e9'},
-    {type:'levilord',wave:22,label:'Leviathan Lord',ai:'voidemperor',color:'#67e8f9'}
-  ],
-  blight:[
-    {type:'sporeimp',wave:3,label:'Spore Imps',ai:'scrapling',color:'#a3e635'},
-    {type:'cystarcher',wave:6,label:'Cyst Archers',ai:'archer',color:'#84cc16'},
-    {type:'hivegolem',wave:9,label:'Hive Golems',ai:'golem',color:'#65a30d'},
-    {type:'plaguewraith',wave:12,label:'Plague Wraiths',ai:'hexwraith',color:'#4d7c0f'},
-    {type:'broodbrute',wave:16,label:'Brood Brutes',ai:'stormbrute',color:'#166534'},
-    {type:'broodqueen',wave:22,label:'Brood Queen',ai:'voidemperor',color:'#ecfccb'}
-  ],
-  forge:[
-    {type:'slagmite',wave:3,label:'Slag Mites',ai:'scrapling',color:'#fb923c'},
-    {type:'emberarcher',wave:6,label:'Ember Archers',ai:'archer',color:'#f97316'},
-    {type:'anvilgolem',wave:9,label:'Anvil Golems',ai:'golem',color:'#ea580c'},
-    {type:'cinderwraith',wave:12,label:'Cinder Wraiths',ai:'hexwraith',color:'#fbbf24'},
-    {type:'cruciblelord',wave:16,label:'Crucible Lords',ai:'stormbrute',color:'#f59e0b'},
-    {type:'godforgemaster',wave:22,label:'Godforge Master',ai:'voidemperor',color:'#fff7ed'}
-  ],
-  omega:[
-    {type:'nullmite',wave:3,label:'Null Mites',ai:'scrapling',color:'#e879f9'},
-    {type:'fractalsniper',wave:6,label:'Fractal Snipers',ai:'archer',color:'#d946ef'},
-    {type:'omegagolem',wave:9,label:'Omega Golems',ai:'golem',color:'#c026d3'},
-    {type:'chronowraith',wave:12,label:'Chrono Wraiths',ai:'hexwraith',color:'#a21caf'},
-    {type:'singbrute',wave:16,label:'Singularity Brutes',ai:'stormbrute',color:'#f0abfc'},
-    {type:'omegaking',wave:22,label:'Omega King',ai:'voidemperor',color:'#faf5ff'}
-  ]
-};
+RACES.forEach(r=>{r.desc=describeRace(r)});
 
 /* One connected story: walk → wave → walk → captain… Story gear never enters normal mode. */
 const STORY_BEATS = [
@@ -837,7 +495,7 @@ function defaultSave(){
   return {coins:0,ownedWeapons:['starter'],ownedArmor:['leaf'],equippedWeapon:'starter',equippedArmor:'leaf',
     weaponLevels:{starter:0},armorLevels:{leaf:0},unlockedWorlds:['graveyard'],unlockedClasses:['bruiser'],
     selectedMap:'graveyard',selectedClass:'bruiser',
-    storyIndex:0,storyWeapon:'story_stick',storyArmor:'leaf',playerName:'',playerId:'',...bests};
+    storyIndex:0,storyWeapon:'story_stick',storyArmor:'leaf',playerName:'',playerId:'',selectedRace:'none',unlockedRaces:['none'],forgeSerial:0,forgedBlueprints:[],...bests};
 }
 function migrate(){
   for(const key of ['slime_survivors_v4','slime_survivors_v3','slime_survivors_v2','slime_survivors_v1']){
@@ -891,6 +549,10 @@ function loadSave(){
     s.storyArmor=d.storyArmor||'leaf';
     s.playerName=d.playerName||'';
     s.playerId=d.playerId||'';
+    s.selectedRace=d.selectedRace||'none';
+    s.unlockedRaces=d.unlockedRaces||['none'];
+    s.forgeSerial=d.forgeSerial||0;
+    s.forgedBlueprints=d.forgedBlueprints||[];
     s.ownedWeapons=s.ownedWeapons.filter(id=>{const w=WEAPONS.find(x=>x.id===id); return !w||!w.storyOnly});
     if(!s.ownedWeapons.includes('starter')) s.ownedWeapons.unshift('starter');
     if(WEAPONS.find(w=>w.id===s.equippedWeapon)?.storyOnly) s.equippedWeapon='starter';
@@ -908,6 +570,9 @@ let equippedArmor=save.equippedArmor;
 let weaponLevels={...save.weaponLevels};
 let armorLevels={...save.armorLevels};
 let unlockedWorlds=new Set(save.unlockedWorlds);
+if(unlockedWorlds.has('forge')){unlockedWorlds.delete('forge'); unlockedWorlds.add('forgeworld')}
+if(save.selectedMap==='forge') save.selectedMap='forgeworld';
+
 let unlockedClasses=new Set(save.unlockedClasses||['bruiser']);
 if(!unlockedClasses.has('bruiser')) unlockedClasses.add('bruiser');
 let selectedMap=unlockedWorlds.has(save.selectedMap)?save.selectedMap:'graveyard';
@@ -918,16 +583,26 @@ let storyArmor=save.storyArmor||'leaf';
 let playerName=save.playerName||'';
 let playerId=save.playerId||('p_'+Math.random().toString(36).slice(2,10)+Date.now().toString(36));
 let bests={}; WORLDS.forEach(w=>bests[w.bestKey]=save[w.bestKey]||0);
-let shopWorldFilter='all', armorWorldFilter='all';
+let shopWorldFilter='all', armorWorldFilter='all', classWorldFilter='all';
 let lbCloudUrl=DEFAULT_LB_URL;
+let fusePick=[];
+let forgeSerial=save.forgeSerial||0;
+let forgedBlueprints=save.forgedBlueprints||[];
+forgedBlueprints.forEach(w=>{ if(!WEAPONS.find(x=>x.id===w.id)){ WEAPONS.push(w); }});
+let unlockedRaces=new Set(save.unlockedRaces||['none']);
+let selectedRace=unlockedRaces.has(save.selectedRace)?save.selectedRace:'none';
+
 
 function persist(){
   const data={coins,ownedWeapons:[...ownedWeapons].filter(id=>{const w=WEAPONS.find(x=>x.id===id); return !w||!w.storyOnly}),
     ownedArmor:[...ownedArmor],equippedWeapon:WEAPONS.find(w=>w.id===equippedWeapon)?.storyOnly?'starter':equippedWeapon,
     equippedArmor,weaponLevels,armorLevels,unlockedWorlds:[...unlockedWorlds],unlockedClasses:[...unlockedClasses],
-    selectedMap,selectedClass,storyIndex,storyWeapon,storyArmor,playerName,playerId,...bests};
+    selectedMap,selectedClass,storyIndex,storyWeapon,storyArmor,playerName,playerId,
+    selectedRace,unlockedRaces:[...unlockedRaces],forgeSerial,forgedBlueprints,...bests};
   localStorage.setItem(LS_KEY,JSON.stringify(data));
 }
+function race(){return RACES.find(r=>r.id===selectedRace)||RACES[0]}
+
 function world(){return WORLDS.find(w=>w.id===selectedMap)||WORLDS[0]}
 function cls(){return CLASSES.find(c=>c.id===selectedClass)||CLASSES[0]}
 function getWeaponBase(id=equippedWeapon){return WEAPONS.find(w=>w.id===id)||WEAPONS[0]}
@@ -937,24 +612,24 @@ function armorLevel(id){return armorLevels[id]||0}
 function worldUnlocked(id){return unlockedWorlds.has(id)}
 function classUnlocked(id){return unlockedClasses.has(id)||(CLASSES.find(c=>c.id===id)?.cost||0)===0}
 function getScaledWeapon(id=equippedWeapon){
-  const b=getWeaponBase(id), lv=weaponLevel(id), c=cls();
+  const b=getWeaponBase(id), lv=weaponLevel(id), c=cls(), r=race();
   return {...b,
     kind:b.kind||'melee', pierce:b.pierce||0, multishot:b.multishot||1,
-    damage:Math.round(b.damage*(1+lv*0.14)*c.damage),
+    damage:Math.round(b.damage*(1+lv*0.14)*c.damage*(r.damage||1)),
     range:Math.round(b.range*(1+lv*0.04)*c.range),
     cooldown:+(b.cooldown*(1-lv*0.05)*c.cooldown).toFixed(3),
     knockback:Math.round(b.knockback*(1+lv*0.05)),
-    level:lv, critBonus:c.crit||0, classLifesteal:c.lifesteal||0
+    level:lv, critBonus:(c.crit||0)+(r.crit||0), classLifesteal:(c.lifesteal||0)+(r.lifesteal||0)
   };
 }
 function getScaledArmor(id=equippedArmor){
-  const b=getArmorBase(id), lv=armorLevel(id), c=cls();
+  const b=getArmorBase(id), lv=armorLevel(id), c=cls(), r=race();
   return {...b,
-    hp:Math.round(b.hp*(1+lv*0.18)+lv*8+c.hp),
+    hp:Math.round(b.hp*(1+lv*0.18)+lv*8+c.hp+(r.hp||0)),
     defense:Math.min(0.6,b.defense+lv*0.03+c.defense),
-    speed:b.speed+lv*4+c.speed,
+    speed:b.speed+lv*4+c.speed+(r.speed||0),
     thorns:Math.round(b.thorns*(1+lv*0.15)+(b.thorns>0?lv*2:0)+c.thorns),
-    dodge:Math.min(0.45,b.dodge+lv*0.02+c.dodge),
+    dodge:Math.min(0.45,b.dodge+lv*0.02+c.dodge+(r.dodge||0)),
     regen:(b.regen||0)+lv*0.4,
     level:lv
   };
@@ -1053,6 +728,8 @@ document.querySelectorAll('.tab').forEach(tab=>{
     tab.classList.add('active');
     document.getElementById('view-'+tab.dataset.tab).classList.add('active');
     if(tab.dataset.tab==='board') refreshLeaderboard();
+    if(tab.dataset.tab==='fuse') renderFuse();
+    if(tab.dataset.tab==='race') renderRace();
   };
 });
 document.getElementById('btnStart').onclick=()=>startGame();
@@ -1067,6 +744,91 @@ const lbInput=document.getElementById('lbUrlInput');
 if(lbInput){lbInput.value=lbCloudUrl; document.getElementById('btnSaveLbUrl').onclick=()=>{
   lbCloudUrl=(lbInput.value||'').trim()||DEFAULT_LB_URL; localStorage.setItem('slime_lb_cloud',lbCloudUrl); refreshLeaderboard();
 }}
+
+
+document.getElementById('btnFuse')&&(document.getElementById('btnFuse').onclick=()=>fuseWeapons());
+document.getElementById('btnRollRace')&&(document.getElementById('btnRollRace').onclick=()=>rollRace());
+
+function raceRollCost(){return 500+unlockedRaces.size*350}
+function renderRace(){
+  const chip=document.getElementById('raceChip'); if(chip) chip.textContent=race().name;
+  const costEl=document.getElementById('raceCost'); if(costEl) costEl.textContent=raceRollCost();
+  const grid=document.getElementById('raceGrid'); if(!grid) return;
+  grid.innerHTML='';
+  RACES.forEach(r=>{
+    const owned=unlockedRaces.has(r.id);
+    const card=cardEl(r,owned,selectedRace===r.id);
+    if(!owned && r.id!=='none') card.classList.add('locked');
+    card.innerHTML=`<span class="tag">${r.rarity}</span><h3 style="color:${r.color}">${r.name}</h3><p>${r.desc}</p>
+      <div class="meta"><span>${owned?'OWNED':'LOCKED'}</span><span>${r.weight?('weight '+r.weight):'starter'}</span></div><div class="actions"></div>`;
+    if(owned){
+      const btn=document.createElement('button'); btn.className='btn ghost'; btn.textContent=selectedRace===r.id?'Active':'Choose';
+      btn.disabled=selectedRace===r.id; btn.onclick=()=>{selectedRace=r.id; persist(); refreshMenu()};
+      card.querySelector('.actions').appendChild(btn);
+    }
+    grid.appendChild(card);
+  });
+}
+function rollRace(){
+  const cost=raceRollCost();
+  if(coins<cost){ const el=document.getElementById('raceRollResult'); if(el) el.textContent='Not enough coins.'; return; }
+  const pool=RACES.filter(r=>r.weight>0);
+  const total=pool.reduce((s,r)=>s+r.weight,0);
+  let t=Math.random()*total, pick=pool[0];
+  for(const r of pool){t-=r.weight; if(t<=0){pick=r; break}}
+  coins-=cost; unlockedRaces.add(pick.id); selectedRace=pick.id; persist();
+  const el=document.getElementById('raceRollResult');
+  if(el) el.textContent=`🎲 Rolled ${pick.rarity.toUpperCase()}: ${pick.name}!`;
+  refreshMenu();
+}
+
+function renderFuse(){
+  const grid=document.getElementById('fuseGrid'); if(!grid) return;
+  grid.innerHTML='';
+  const hint=document.getElementById('fuseHint');
+  if(hint) hint.textContent=`Selected: ${fusePick.map(id=>(getWeaponBase(id).name)).join(' + ')||'none'} (need 2) · Forged count ${forgeSerial}`;
+  [...ownedWeapons].map(id=>getWeaponBase(id)).filter(w=>w&&!w.storyOnly).forEach(w=>{
+    const card=cardEl(w,true,fusePick.includes(w.id));
+    if(fusePick.includes(w.id)) card.classList.add('selected');
+    card.innerHTML=`<span class="tag">${w.displayKind||w.kind}</span><h3 style="color:${w.color}">${w.name}</h3><p>${w.desc}</p>
+      <div class="meta"><span>${w.damage} dmg</span><span>${fusePick.includes(w.id)?'SELECTED':'click'}</span></div><div class="actions"></div>`;
+    card.onclick=()=>{
+      if(fusePick.includes(w.id)) fusePick=fusePick.filter(x=>x!==w.id);
+      else if(fusePick.length<2) fusePick.push(w.id);
+      else {fusePick=[fusePick[1], w.id]}
+      renderFuse();
+    };
+    grid.appendChild(card);
+  });
+}
+function fuseWeapons(){
+  if(fusePick.length!==2){ const h=document.getElementById('fuseHint'); if(h) h.textContent='Pick exactly 2 owned weapons.'; return; }
+  const a=getWeaponBase(fusePick[0]), b=getWeaponBase(fusePick[1]);
+  if(!a||!b) return;
+  const cost=Math.floor(((a.price||0)+(b.price||0))*0.25)+200;
+  if(coins<cost){ const h=document.getElementById('fuseHint'); if(h) h.textContent=`Need ${cost} coins to fuse.`; return; }
+  coins-=cost;
+  ownedWeapons.delete(a.id); ownedWeapons.delete(b.id);
+  if(equippedWeapon===a.id||equippedWeapon===b.id) equippedWeapon='starter';
+  forgeSerial++;
+  const id='forged_'+forgeSerial;
+  const kind=a.kind==='bow'||b.kind==='bow'?'bow':(a.kind||'melee');
+  const fused={
+    id,name:`Forged ${a.name.split(' ').slice(-1)[0]}-${b.name.split(' ').slice(-1)[0]}`,
+    tag:'Forged',world:a.world||'graveyard',desc:'',price:Math.floor(((a.price||0)+(b.price||0))*0.6),
+    color:a.color,damage:Math.round(Math.max(a.damage,b.damage)*1.18+Math.min(a.damage,b.damage)*0.15),
+    range:Math.round((a.range+b.range)/2*1.08),arc:a.arc||1.2,cooldown:+(Math.min(a.cooldown,b.cooldown)*0.92).toFixed(3),
+    knockback:Math.round(((a.knockback||200)+(b.knockback||200))/2),ability:a.ability||b.ability,
+    kind,pierce:Math.max(a.pierce||0,b.pierce||0),multishot:Math.max(a.multishot||1,b.multishot||1),
+    displayKind:a.displayKind||b.displayKind||kind,forged:true,accent:'rgba(251,191,36,.25)',accentText:'#fde68a'
+  };
+  if(kind==='bow'){fused.range=fused.range||340; fused.arc=0.2; fused.knockback=fused.knockback||80}
+  fused.desc=describeWeapon(fused);
+  WEAPONS.push(fused); forgedBlueprints.push(fused);
+  ownedWeapons.add(id); weaponLevels[id]=0; equippedWeapon=id; fusePick=[];
+  persist(); refreshMenu();
+  const h=document.getElementById('fuseHint'); if(h) h.textContent=`Created ${fused.name}! (-${cost} coins)`;
+}
 
 function cardEl(item,owned,equipped){
   const c=document.createElement('div');
@@ -1084,7 +846,7 @@ function refreshMenu(){
   els.menuArmor.textContent=a.name+(a.level?` Lv${a.level}`:'');
   els.menuClass.textContent=`${c.name} · PR ${c.rank}`;
   const chip=document.getElementById('playerNameChip'); if(chip) chip.textContent=playerName||'Not registered';
-  renderMaps(); renderClasses(); renderFilters(); renderShop(); renderArmorShop(); renderForge(); renderStory();
+  renderMaps(); renderClasses(); renderFilters(); renderShop(); renderArmorShop(); renderForge(); renderFuse(); renderRace(); renderStory();
 }
 
 function currentBeat(){return STORY_BEATS[Math.min(storyIndex, STORY_BEATS.length-1)]}
@@ -1212,7 +974,19 @@ function renderMaps(){
 
 function renderClasses(){
   els.classGrid.innerHTML='';
-  const sorted=[...CLASSES].sort((a,b)=>(b.power||0)-(a.power||0));
+  // filter chips
+  let bar=document.getElementById('classFilters');
+  if(!bar){ bar=document.createElement('div'); bar.id='classFilters'; bar.className='filter-row'; els.classGrid.parentElement.insertBefore(bar, els.classGrid); }
+  bar.innerHTML='';
+  const addChip=(id,label)=>{const b=document.createElement('button'); b.className='filter-chip'+(classWorldFilter===id?' active':''); b.textContent=label; b.onclick=()=>{classWorldFilter=id; refreshMenu()}; bar.appendChild(b)};
+  addChip('all','All unlocked');
+  WORLDS.filter(w=>worldUnlocked(w.id)).slice(0,40).forEach(w=>addChip(w.id, w.icon+' '+w.name.split(' ')[0]));
+  const sorted=[...CLASSES].filter(c=>{
+    if(c.id==='bruiser') return true;
+    if(!worldUnlocked(c.world||'graveyard') && (c.cost||0)>0 && !unlockedClasses.has(c.id)) return false;
+    if(classWorldFilter==='all') return worldUnlocked(c.world||'graveyard')||unlockedClasses.has(c.id)||c.id==='bruiser';
+    return (c.world||'graveyard')===classWorldFilter;
+  }).sort((a,b)=>(b.power||0)-(a.power||0));
   sorted.forEach(c=>{
     const unlocked=classUnlocked(c.id);
     const card=cardEl(c,unlocked,selectedClass===c.id);
@@ -1262,8 +1036,20 @@ function renderFilters(){
       el.appendChild(b);
     });
   };
-  make(els.weaponFilters,shopWorldFilter,v=>shopWorldFilter=v);
-  make(els.armorFilters,armorWorldFilter,v=>armorWorldFilter=v);
+  const makeUnlocked=(el,cur,set)=>{
+    el.innerHTML='';
+    const all=document.createElement('button'); all.className='filter-chip'+(cur==='all'?' active':''); all.textContent='All';
+    all.onclick=()=>{set('all');refreshMenu()}; el.appendChild(all);
+    WORLDS.filter(w=>worldUnlocked(w.id)).forEach(w=>{
+      const b=document.createElement('button');
+      b.className='filter-chip'+(cur===w.id?' active':'');
+      b.textContent=w.icon+' '+w.name.split(' ')[0];
+      b.onclick=()=>{set(w.id);refreshMenu()};
+      el.appendChild(b);
+    });
+  };
+  makeUnlocked(els.weaponFilters,shopWorldFilter,v=>shopWorldFilter=v);
+  makeUnlocked(els.armorFilters,armorWorldFilter,v=>armorWorldFilter=v);
 }
 
 function renderShop(){
@@ -1368,26 +1154,11 @@ function floatText(x,y,text,color='#fff'){floatTexts.push({x,y,text,color,life:.
 function edgePos(){const e=randInt(0,3),m=50; if(e===0)return{x:rand(-m,W+m),y:-m}; if(e===1)return{x:W+m,y:rand(-m,H+m)}; if(e===2)return{x:rand(-m,W+m),y:H+m}; return{x:-m,y:rand(-m,H+m)}}
 function buildDecor(){
   decos=[];
-  const th=(state==='playing'||state==='paused'?world().theme:'moss');
-  const push=(kind,n,extra=()=>({}))=>{for(let i=0;i<n;i++) decos.push({kind,x:rand(30,W-30),y:rand(30,H-30),s:rand(14,40),a:rand(0,Math.PI*2),ph:rand(0,Math.PI*2),...extra()})};
-  if(th==='moss'){push('grave',12,()=>({lean:rand(-.2,.2),s:rand(16,28)})); push('bush',26,()=>({hue:rand(90,140),s:rand(18,36)})); push('cross',4)}
-  else if(th==='abyss'){push('star',55,()=>({s:rand(1,3),tw:rand(.5,2)})); push('hole',7,()=>({s:rand(28,70)})); push('rift',5,()=>({s:rand(40,90),lean:rand(-.4,.4)}))}
-  else if(th==='ember'){push('rock',14,()=>({s:rand(20,42)})); push('ember',30,()=>({s:rand(3,8)})); push('crack',8,()=>({s:rand(40,100),lean:rand(-.5,.5)}))}
-  else if(th==='frost'){push('ice',16,()=>({s:rand(18,48)})); push('flake',40,()=>({s:rand(2,6),tw:rand(.4,1.5)})); push('pine',8,()=>({s:rand(30,55)}))}
-  else if(th==='storm'){push('peak',10,()=>({s:rand(40,90)})); push('cloud',12,()=>({s:rand(40,80)})); push('boltmark',8,()=>({s:rand(20,40)}))}
-  else if(th==='verdant'){push('bush',18,()=>({hue:rand(70,130),s:rand(22,44)})); push('mushroom',16,()=>({s:rand(12,28),hue:rand(80,140)})); push('vine',10,()=>({s:rand(40,90),lean:rand(-.6,.6)})); push('spore',20,()=>({s:rand(3,7)}))}
-  else if(th==='celestial'){push('star',70,()=>({s:rand(1,4),tw:rand(.3,2)})); push('planet',5,()=>({s:rand(24,55),hue:rand(200,320)})); push('ring',4,()=>({s:rand(50,100)}))}
-  else if(th==='shadow'){push('reed',22,()=>({s:rand(28,60),lean:rand(-.25,.25)})); push('mist',14,()=>({s:rand(50,120)})); push('stump',8,()=>({s:rand(16,30)}))}
-  else if(th==='crystal'){push('crystal',20,()=>({s:rand(16,46),lean:rand(-.3,.3),hue:rand(170,220)})); push('shard',25,()=>({s:rand(6,16),lean:rand(0,Math.PI)})); push('geode',6,()=>({s:rand(28,50)}))}
-  else if(th==='bone'){push('skull',12,()=>({s:rand(16,34)})); push('rib',14,()=>({s:rand(30,70),lean:rand(-.4,.4)})); push('bonepile',10,()=>({s:rand(20,40)}))}
-  else if(th==='mirage'){push('dune',12,()=>({s:rand(60,140)})); push('cactus',10,()=>({s:rand(24,48)})); push('mirageorb',8,()=>({s:rand(18,36)})); push('heat',16,()=>({s:rand(40,90)}))}
-  else if(th==='nether'){push('throne',3,()=>({s:rand(50,80)})); push('pillar',8,()=>({s:rand(40,90)})); push('bloodpool',10,()=>({s:rand(24,55)})); push('crownbit',12,()=>({s:rand(8,18)}))}
-  else if(th==='aether'){push('cloud',18,()=>({s:rand(40,100)})); push('island',8,()=>({s:rand(40,80)})); push('wind',20,()=>({s:rand(20,50),lean:rand(-.5,.5)})); push('star',25,()=>({s:rand(1,3),tw:rand(.5,2)}))}
-  else if(th==='tidal'){push('coral',16,()=>({s:rand(18,42),hue:rand(330,40)})); push('bubble',28,()=>({s:rand(3,12),tw:rand(.5,2)})); push('wreck',6,()=>({s:rand(40,80),lean:rand(-.2,.2)})); push('kelp',12,()=>({s:rand(40,90),lean:rand(-.3,.3)}))}
-  else if(th==='blight'){push('mushroom',18,()=>({s:rand(14,36),hue:rand(60,120)})); push('hive',8,()=>({s:rand(36,70)})); push('spore',30,()=>({s:rand(3,9)})); push('cyst',10,()=>({s:rand(16,32)}))}
-  else if(th==='forge'){push('anvil',6,()=>({s:rand(28,48)})); push('lava',12,()=>({s:rand(30,70)})); push('gear',14,()=>({s:rand(16,36),ph:rand(0,6)})); push('spark',24,()=>({s:rand(2,6)}))}
-  else if(th==='omega'){push('star',40,()=>({s:rand(1,4),tw:rand(.4,2)})); push('hole',6,()=>({s:rand(40,90)})); push('fractal',12,()=>({s:rand(30,70),ph:rand(0,6)})); push('glyph',16,()=>({s:rand(14,30),lean:rand(0,Math.PI)}))}
-  else {push('bush',20,()=>({hue:rand(90,140)})); push('grave',8)}
+  const wo=(state==='playing'||state==='paused')?world():WORLDS[0];
+  const th=wo.theme||'moss';
+  const recipe=(THEME_DECO[th]||wo.deco||[['bush',20],['grave',8]]);
+  const push=(kind,n)=>{for(let i=0;i<n;i++) decos.push({kind,x:rand(30,W-30),y:rand(30,H-30),s:rand(14,42),a:rand(0,Math.PI*2),ph:rand(0,Math.PI*2),lean:rand(-.35,.35),hue:rand(0,360),tw:rand(.4,2)})};
+  recipe.forEach(pair=>push(pair[0],pair[1]));
 }
 
 function makeEnemy(type){
@@ -1438,7 +1209,7 @@ function startGame(){
   storyWalk=false;
   if(!storyMode){
     const wpn=getWeaponBase();
-    if(wpn.kind==='bow' && !world().bows) equippedWeapon='starter';
+    if(wpn.kind==='bow' && !world().bows && !wpn.forged) equippedWeapon='starter';
     if(WEAPONS.find(w=>w.id===equippedWeapon)?.storyOnly) equippedWeapon='starter';
   }
   const weapon=storyMode?getStoryWeapon():getScaledWeapon();
@@ -1700,8 +1471,7 @@ function drawStoryPath(){
 function drawBackground(){
   const playing=state==='playing'||state==='paused';
   const th=playing?world().theme:'moss';
-  const pals={moss:['#0a1610','#12261a','#0d1f14','#3d8b5f','rgba(220,255,230,.35)'],abyss:['#12081f','#1a0b2e','#0d0618','#7c3aed','rgba(180,140,255,.4)'],ember:['#1a0a06','#2a1208','#140805','#ea580c','rgba(251,146,60,.35)'],frost:['#07141f','#0c2233','#061018','#38bdf8','rgba(125,211,252,.4)'],storm:['#121008','#1f1a0a','#0e0c06','#eab308','rgba(253,224,71,.35)'],verdant:['#08140a','#102816','#06100a','#65a30d','rgba(163,230,53,.35)'],celestial:['#100818','#1a1030','#0a0614','#a78bfa','rgba(251,191,36,.4)'],shadow:['#0b1018','#151c28','#080c12','#64748b','rgba(148,163,184,.35)'],crystal:['#06141c','#0c2430','#041018','#22d3ee','rgba(103,232,249,.4)'],bone:['#141210','#221e1a','#0e0c0a','#a8a29e','rgba(231,229,228,.35)'],mirage:['#1a1206','#2a1c08','#120c04','#f59e0b','rgba(251,191,36,.4)'],nether:['#1a0610','#2a0a18','#10040a','#f43f5e','rgba(244,63,94,.4)'],aether:['#071420','#0e2438','#061018','#38bdf8','rgba(186,230,253,.4)'],tidal:['#041820','#0a2a38','#031018','#22d3ee','rgba(56,189,248,.4)'],blight:['#0c1808','#1a2c10','#081208','#84cc16','rgba(163,230,53,.35)'],forge:['#1a0c06','#2a1408','#120805','#fb923c','rgba(249,115,22,.4)'],omega:['#14081c','#220e30','#0c0614','#e879f9','rgba(232,121,249,.45)']};
-  const pal=pals[th]||pals.moss;
+  const pal=(THEME_PAL[th]||(world().pal)||['#0a1610','#12261a','#0d1f14','#3d8b5f','rgba(220,255,230,.35)']);
   const g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,pal[0]); g.addColorStop(.45,pal[1]); g.addColorStop(1,pal[2]);
   ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
   ctx.save();
@@ -1800,6 +1570,16 @@ function drawDecos(th){
     else if(k==='spark'){ctx.globalAlpha=.5+Math.sin(time*8+d.ph)*.4; ctx.fillStyle='#fde047'; ctx.beginPath(); ctx.arc(0,0,s,0,Math.PI*2); ctx.fill()}
     else if(k==='fractal'){ctx.strokeStyle='rgba(232,121,249,.4)'; ctx.lineWidth=2; for(let i=0;i<3;i++){ctx.beginPath(); ctx.arc(0,0,s*(.25+i*.2),time+d.ph+i,time+d.ph+i+4); ctx.stroke()}}
     else if(k==='glyph'){ctx.strokeStyle='rgba(240,171,252,.4)'; ctx.lineWidth=2; ctx.strokeRect(-s*.35,-s*.35,s*.7,s*.7); ctx.beginPath(); ctx.moveTo(0,-s*.25); ctx.lineTo(0,s*.25); ctx.moveTo(-s*.25,0); ctx.lineTo(s*.25,0); ctx.stroke()}
+    else if(k==='crater'){ctx.strokeStyle='rgba(148,163,184,.45)'; ctx.lineWidth=3; ctx.beginPath(); ctx.ellipse(0,0,s*.7,s*.35,0,0,Math.PI*2); ctx.stroke(); ctx.fillStyle='rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(0,0,s*.4,s*.2,0,0,Math.PI*2); ctx.fill()}
+    else if(k==='statue'){ctx.fillStyle='rgba(203,213,225,.45)'; ctx.fillRect(-s*.2,-s*.6,s*.4,s*.9); ctx.beginPath(); ctx.arc(0,-s*.75,s*.22,0,Math.PI*2); ctx.fill()}
+    else if(k==='thorn'){ctx.strokeStyle='rgba(22,101,52,.55)'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(0,s*.4); ctx.lineTo(-s*.3,-s*.3); ctx.moveTo(0,s*.2); ctx.lineTo(s*.35,-s*.25); ctx.stroke()}
+    else if(k==='rail'){ctx.strokeStyle='rgba(120,113,108,.55)'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(-s,0); ctx.lineTo(s,0); ctx.moveTo(-s*.6,-6); ctx.lineTo(-s*.6,6); ctx.moveTo(s*.6,-6); ctx.lineTo(s*.6,6); ctx.stroke()}
+    else if(k==='flower'){ctx.fillStyle=`hsla(${d.hue||320},70%,60%,.55)`; for(let i=0;i<5;i++){const a=i/5*Math.PI*2; ctx.beginPath(); ctx.ellipse(Math.cos(a)*s*.25,Math.sin(a)*s*.25,s*.18,s*.1,a,0,Math.PI*2); ctx.fill()} ctx.fillStyle='#fde68a'; ctx.beginPath(); ctx.arc(0,0,s*.12,0,Math.PI*2); ctx.fill()}
+    else if(k==='barrel'){ctx.fillStyle='rgba(120,80,40,.5)'; ctx.fillRect(-s*.3,-s*.35,s*.6,s*.7); ctx.strokeStyle='rgba(250,250,250,.2)'; ctx.strokeRect(-s*.3,-s*.35,s*.6,s*.7)}
+    else if(k==='book'){ctx.fillStyle='rgba(251,191,36,.45)'; ctx.fillRect(-s*.35,-s*.2,s*.7,s*.4); ctx.fillStyle='rgba(255,255,255,.3)'; ctx.fillRect(-s*.3,-s*.15,s*.6,s*.08)}
+    else if(k==='balloon'){ctx.fillStyle=`hsla(${d.hue||0},70%,55%,.5)`; ctx.beginPath(); ctx.arc(0,-s*.2,s*.35,0,Math.PI*2); ctx.fill(); ctx.strokeStyle='rgba(255,255,255,.35)'; ctx.beginPath(); ctx.moveTo(0,s*.15); ctx.lineTo(0,s*.5); ctx.stroke()}
+    else if(k==='scarecrow'){ctx.fillStyle='#a3784a'; ctx.fillRect(-2,-s*.5,4,s); ctx.fillRect(-s*.4,-s*.2,s*.8,4); ctx.fillStyle='#fde68a'; ctx.beginPath(); ctx.arc(0,-s*.55,s*.22,0,Math.PI*2); ctx.fill()}
+
     ctx.restore();
   });
 }
